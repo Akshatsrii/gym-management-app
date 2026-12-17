@@ -282,6 +282,8 @@ export default function MemberDetailScreen() {
                         styles.planText,
                         selected && styles.planTextSelected,
                       ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
                     >
                       {option}
                     </Text>

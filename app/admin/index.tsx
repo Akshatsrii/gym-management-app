@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -75,9 +74,7 @@ export default function AdminDashboardScreen() {
     });
   }, [members, searchQuery, selectedFilter]);
 
-  const handleComingSoon = (feature: string) => {
-    Alert.alert(feature, `${feature} will be added in an upcoming step.`);
-  };
+  const hasActiveFilters = searchQuery.trim().length > 0 || selectedFilter !== 'all';
 
   const renderMemberItem = ({ item }: { item: Member }) => (
     <MemberCard
@@ -91,16 +88,18 @@ export default function AdminDashboardScreen() {
     />
   );
 
-  const hasActiveFilters = searchQuery.trim().length > 0 || selectedFilter !== 'all';
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.container}>
         {/* Top Bar */}
         <View style={styles.topBar}>
-          <View>
-            <Text style={styles.title}>Dashboard</Text>
-            <Text style={styles.subtitle}>IRONPULSE Admin</Text>
+          <View style={styles.titleBlock}>
+            <Text style={styles.title} numberOfLines={1}>
+              Dashboard
+            </Text>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              IRONPULSE Admin
+            </Text>
           </View>
 
           <View style={styles.topActions}>
@@ -126,7 +125,7 @@ export default function AdminDashboardScreen() {
 
             <Pressable
               style={styles.iconBtn}
-              onPress={() => handleComingSoon('Reminders')}
+              onPress={() => router.push('/admin/reminders')}
               accessibilityLabel="Reminders"
             >
               <Ionicons
@@ -160,7 +159,9 @@ export default function AdminDashboardScreen() {
             onPress={() => setSelectedFilter('all')}
           >
             <Text style={styles.statValue}>{counts.total}</Text>
-            <Text style={styles.statLabel}>Total</Text>
+            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+              Total
+            </Text>
           </Pressable>
 
           <Pressable
@@ -173,7 +174,9 @@ export default function AdminDashboardScreen() {
             <Text style={[styles.statValue, { color: colors.accent }]}>
               {counts.active}
             </Text>
-            <Text style={styles.statLabel}>Active</Text>
+            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+              Active
+            </Text>
           </Pressable>
 
           <Pressable
@@ -186,7 +189,9 @@ export default function AdminDashboardScreen() {
             <Text style={[styles.statValue, { color: colors.warning }]}>
               {counts.expiring}
             </Text>
-            <Text style={styles.statLabel}>Expiring</Text>
+            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+              Expiring
+            </Text>
           </Pressable>
 
           <Pressable
@@ -199,7 +204,9 @@ export default function AdminDashboardScreen() {
             <Text style={[styles.statValue, { color: colors.danger }]}>
               {counts.expired}
             </Text>
-            <Text style={styles.statLabel}>Expired</Text>
+            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+              Expired
+            </Text>
           </Pressable>
         </View>
 
@@ -322,6 +329,10 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
   },
+  titleBlock: {
+    flex: 1,
+    marginRight: spacing.sm,
+  },
   title: {
     ...typography.title,
     fontSize: 24,
@@ -358,6 +369,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
     alignItems: 'center',
   },
   statCardSelected: {

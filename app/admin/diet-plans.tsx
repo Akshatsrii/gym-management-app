@@ -203,7 +203,10 @@ export default function AdminDietPlansScreen() {
         animationType="slide"
         onRequestClose={() => setPickerVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <Card variant="elevated" style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={typography.heading}>Pick a Member</Text>
@@ -256,7 +259,7 @@ export default function AdminDietPlansScreen() {
               }}
             />
           </Card>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

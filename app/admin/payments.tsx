@@ -11,6 +11,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -268,94 +269,131 @@ export default function PaymentsScreen() {
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <Card variant="elevated" style={styles.modalCard}>
-            <Text style={typography.heading}>Record Payment</Text>
-            <Text style={styles.modalSubtext}>
-              {selectedMember?.name} • Due balance: ₹
-              {selectedDue.toLocaleString('en-IN')}
-            </Text>
+          <ScrollView
+            contentContainerStyle={styles.modalScroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <Card variant="elevated" style={styles.modalCard}>
+              <Text style={typography.heading}>Record Payment</Text>
+              <Text style={styles.modalSubtext}>
+                {selectedMember?.name} • Due balance: ₹
+                {selectedDue.toLocaleString('en-IN')}
+              </Text>
 
-            <Input
-              label="Amount (₹)"
-              placeholder="Enter amount"
-              value={amountText}
-              onChangeText={(t) => {
-                setAmountText(t);
-                if (amountError) setAmountError(undefined);
-              }}
-              keyboardType="numeric"
-              error={amountError}
-            />
+              <Input
+                label="Amount (₹)"
+                placeholder="Enter amount"
+                value={amountText}
+                onChangeText={(t) => {
+                  setAmountText(t);
+                  if (amountError) setAmountError(undefined);
+                }}
+                keyboardType="numeric"
+                error={amountError}
+              />
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Payment Mode</Text>
-              <View style={styles.modeRow}>
-                {PAYMENT_MODES.map((m) => {
-                  const selected = mode === m;
-                  return (
-                    <Pressable
-                      key={m}
-                      onPress={() => setMode(m)}
-                      style={[
-                        styles.modeChip,
-                        selected && styles.modeChipActive,
-                      ]}
-                    >
-                      <Text
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Payment Mode</Text>
+                <View style={styles.modeRow}>
+                  {PAYMENT_MODES.map((m) => {
+                    const selected = mode === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => setMode(m)}
                         style={[
-                          styles.modeText,
-                          selected && styles.modeTextActive,
+                          styles.modeChip,
+                          selected && styles.modeChipActive,
                         ]}
                       >
-                        {m}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text
+                          style={[
+                            styles.modeText,
+                            selected && styles.modeTextActive,
+                          ]}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Payment Date</Text>
-              <Pressable
-                style={styles.dateButton}
-                onPress={() => setShowDatePicker((p) => !p)}
-              >
-                <Ionicons
-                  name="calendar-outline"
-                  size={18}
-                  color={colors.accent}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Payment Date</Text>
+                <Pressable
+                  style={styles.dateButton}
+                  onPress={() => setShowDatePicker((p) => !p)}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={18}
+                    color={colors.accent}
+                  />
+                  <Text style={styles.dateValue}>{formatDisplayDate(date)}</Text>
+                  <Text style={styles.changeText}>Change</Text>
+                </Pressable>
+
+                {showDatePicker && Platform.OS !== 'web' ? (
+                  <DateTimePicker
+                    value={parseISODate(date)}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    themeVariant="dark"
+                    onChange={handleDateChange}
+                  />
+                ) : null}
+
+                {showDatePicker && Platform.OS === 'web' ? (
+                  <View style={styles.webDateRow}>
+                    <Button
+                      title="-1 Day"
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => {
+                        const d = parseISODate(date);
+                        d.setDate(d.getDate() - 1);
+                        setDate(toISODate(d));
+                      }}
+                    />
+                    <Button
+                      title="Today"
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => setDate(toISODate(new Date()))}
+                    />
+                    <Button
+                      title="+1 Day"
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => {
+                        const d = parseISODate(date);
+                        d.setDate(d.getDate() + 1);
+                        setDate(toISODate(d));
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.modalActions}>
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  onPress={closeModal}
+                  style={styles.modalBtn}
                 />
-                <Text style={styles.dateValue}>{formatDisplayDate(date)}</Text>
-                <Text style={styles.changeText}>Change</Text>
-              </Pressable>
-
-              {showDatePicker && Platform.OS !== 'web' ? (
-                <DateTimePicker
-                  value={parseISODate(date)}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  themeVariant="dark"
-                  onChange={handleDateChange}
+                <Button
+                  title="Save Payment"
+                  onPress={handleSavePayment}
+                  loading={saving}
+                  style={styles.modalBtn}
                 />
-              ) : null}
-            </View>
-
-            <View style={styles.modalActions}>
-              <Button
-                title="Cancel"
-                variant="secondary"
-                onPress={closeModal}
-                style={styles.modalBtn}
-              />
-              <Button
-                title="Save Payment"
-                onPress={handleSavePayment}
-                loading={saving}
-                style={styles.modalBtn}
-              />
-            </View>
-          </Card>
+              </View>
+            </Card>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
@@ -465,8 +503,16 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',
+  },
+  modalScroll: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: spacing.lg,
+  },
+  webDateRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
   modalCard: {
     gap: spacing.md,

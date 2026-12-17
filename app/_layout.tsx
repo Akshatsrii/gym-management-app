@@ -56,7 +56,9 @@ function RootNavigator() {
       <Stack.Screen name="admin/member/[id]" options={{ title: 'Member Details' }} />
       <Stack.Screen name="admin/payments" options={{ title: 'Payments' }} />
       <Stack.Screen name="admin/diet-plans" options={{ title: 'Diet Plans' }} />
+      <Stack.Screen name="admin/reminders" options={{ title: 'Reminders' }} />
       <Stack.Screen name="member/index" options={{ title: 'Member Portal' }} />
+      <Stack.Screen name="member/profile" options={{ title: 'Member Profile' }} />
     </Stack>
   );
 }

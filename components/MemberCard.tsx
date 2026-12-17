@@ -62,25 +62,26 @@ export function MemberCard({ member, onPress }: MemberCardProps) {
       <View style={styles.metaGrid}>
         <View style={styles.metaItem}>
           <Text style={styles.metaLabel}>Plan</Text>
-          <Text style={styles.metaValue}>{member.plan}</Text>
+          <Text style={styles.metaValue} numberOfLines={1}>
+            {member.plan}
+          </Text>
         </View>
 
-        <View style={styles.metaItem}>
+        <View style={[styles.metaItem, styles.metaAmount]}>
           <Text style={styles.metaLabel}>Amount Paid</Text>
-          <Text style={styles.metaValue}>
+          <Text style={styles.metaValue} numberOfLines={1}>
             ₹{member.amountPaid.toLocaleString('en-IN')}
-            {pending > 0 ? (
-              <Text style={styles.dueText}>
-                {' '}
-                (₹{pending.toLocaleString('en-IN')} due)
-              </Text>
-            ) : null}
           </Text>
+          {pending > 0 ? (
+            <Text style={styles.dueText} numberOfLines={1}>
+              ₹{pending.toLocaleString('en-IN')} due
+            </Text>
+          ) : null}
         </View>
 
         <View style={[styles.metaItem, styles.metaRight]}>
           <Text style={styles.metaLabel}>Expiry</Text>
-          <Text style={styles.metaValue}>
+          <Text style={styles.metaValue} numberOfLines={1}>
             {formatDisplayDate(member.expiryDate)}
           </Text>
         </View>
@@ -132,6 +133,9 @@ const styles = StyleSheet.create({
   },
   metaItem: {
     flex: 1,
+  },
+  metaAmount: {
+    flex: 1.2,
   },
   metaRight: {
     alignItems: 'flex-end',

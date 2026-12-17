@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Stack, useRouter } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, EmptyState } from '../../components';
 import { useAuth } from '../../context/AuthContext';
@@ -13,6 +14,7 @@ import {
   getMembershipStatus,
 } from '../../utils/date';
 import { getPendingAmount } from '../../utils/member';
+import { normalizeEmail } from '../../utils/validation';
 
 function hasDietPlan(member?: Member): boolean {
   if (!member) return false;
@@ -27,10 +29,15 @@ function hasDietPlan(member?: Member): boolean {
 }
 
 export default function MemberHomeScreen() {
+  const router = useRouter();
   const { user, logout } = useAuth();
-  const { getMemberById } = useMembers();
+  const { members, getMemberById } = useMembers();
 
-  const linkedMember = user?.memberId ? getMemberById(user.memberId) : undefined;
+  const linkedMember =
+    (user?.memberId ? getMemberById(user.memberId) : undefined) ??
+    members.find(
+      (m) => normalizeEmail(m.email) === normalizeEmail(user?.email ?? '')
+    );
   const status = linkedMember
     ? getMembershipStatus(linkedMember.expiryDate)
     : undefined;
@@ -50,6 +57,24 @@ export default function MemberHomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+      <Stack.Screen
+        options={{
+          title: 'Member Portal',
+          headerRight: () => (
+            <Pressable
+              onPress={() => router.push('/member/profile')}
+              hitSlop={8}
+              accessibilityLabel="Member Profile"
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={26}
+                color={colors.accent}
+              />
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
