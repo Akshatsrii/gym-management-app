@@ -1,0 +1,458 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Badge, Button, Card, EmptyState } from '../../../components';
+import { useMembers } from '../../../context/MemberContext';
+import { MembershipPlan } from '../../../data/types';
+import { colors, radius, spacing, typography } from '../../../theme';
+import {
+  computeExpiryDate,
+  formatDisplayDate,
+  getDaysRemaining,
+  getMembershipStatus,
+  toISODate,
+} from '../../../utils/date';
+import { getPendingAmount, PLAN_DEFAULT_FEE } from '../../../utils/member';
+
+const PLANS: MembershipPlan[] = ['Monthly', 'Quarterly', 'Yearly'];
+
+export default function MemberDetailScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { getMemberById, getPaymentsForMember, updateMember, deleteMember } =
+    useMembers();
+
+  const member = id ? getMemberById(id) : undefined;
+  const paymentHistory = member ? getPaymentsForMember(member.id) : [];
+  const [renewVisible, setRenewVisible] = useState(false);
+  const [renewPlan, setRenewPlan] = useState<MembershipPlan>(
+    member?.plan ?? 'Monthly'
+  );
+  const [renewing, setRenewing] = useState(false);
+
+  if (!member) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <Stack.Screen options={{ title: 'Member Details' }} />
+        <EmptyState
+          title="Member not found"
+          description="This member record may have been deleted."
+          actionLabel="Back to Dashboard"
+          onAction={() => router.back()}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const status = getMembershipStatus(member.expiryDate);
+  const daysLeft = getDaysRemaining(member.expiryDate);
+  const pending = getPendingAmount(member);
+
+  const badgeProps =
+    status === 'expired'
+      ? { label: 'Expired', variant: 'danger' as const }
+      : status === 'expiring'
+        ? { label: `Expiring in ${daysLeft}d`, variant: 'warning' as const }
+        : { label: 'Active', variant: 'accent' as const };
+
+  const handleOpenRenew = () => {
+    setRenewPlan(member.plan);
+    setRenewVisible(true);
+  };
+
+  const handleConfirmRenew = async () => {
+    setRenewing(true);
+    try {
+      const todayISO = toISODate(new Date());
+      const nextStartDate =
+        daysLeft > 0 ? member.expiryDate : todayISO;
+      const nextExpiryDate = computeExpiryDate(nextStartDate, renewPlan);
+      const nextFee = PLAN_DEFAULT_FEE[renewPlan];
+
+      await updateMember({
+        ...member,
+        plan: renewPlan,
+        startDate: nextStartDate,
+        expiryDate: nextExpiryDate,
+        totalFee: nextFee,
+        amountPaid: nextFee,
+      });
+
+      setRenewVisible(false);
+      Alert.alert(
+        'Membership Renewed',
+        `${member.name}'s ${renewPlan} plan is valid until ${formatDisplayDate(nextExpiryDate)}.`
+      );
+    } finally {
+      setRenewing(false);
+    }
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      'Delete Member',
+      `Are you sure you want to remove ${member.name}? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteMember(member.id);
+            router.back();
+          },
+        },
+      ]
+    );
+  };
+
+  const renewBaseDate = daysLeft > 0 ? member.expiryDate : toISODate(new Date());
+  const previewRenewExpiry = computeExpiryDate(renewBaseDate, renewPlan);
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+      <Stack.Screen options={{ title: member.name }} />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Profile Header */}
+        <Card style={styles.card}>
+          <View style={styles.headerRow}>
+            <View style={styles.identity}>
+              <Text style={typography.heading}>{member.name}</Text>
+              <Text style={styles.planSubtitle}>{member.plan} Plan</Text>
+            </View>
+            <Badge
+              label={badgeProps.label}
+              variant={badgeProps.variant}
+              showDot
+            />
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.infoRow}>
+            <Ionicons name="call-outline" size={16} color={colors.muted} />
+            <Text style={styles.infoText}>{member.phone}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Ionicons name="mail-outline" size={16} color={colors.muted} />
+            <Text style={styles.infoText}>{member.email}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Ionicons name="location-outline" size={16} color={colors.muted} />
+            <Text style={styles.infoText}>{member.address}</Text>
+          </View>
+        </Card>
+
+        {/* Membership & Payment Summary */}
+        <Card style={styles.card}>
+          <Text style={styles.sectionTitle}>Membership & Fees</Text>
+
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Start Date</Text>
+            <Text style={styles.detailValue}>
+              {formatDisplayDate(member.startDate)}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Expiry Date</Text>
+            <Text style={styles.detailValue}>
+              {formatDisplayDate(member.expiryDate)}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Total Fee</Text>
+            <Text style={styles.detailValue}>
+              ₹{member.totalFee.toLocaleString('en-IN')}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Amount Paid</Text>
+            <Text style={[styles.detailValue, { color: colors.accent }]}>
+              ₹{member.amountPaid.toLocaleString('en-IN')}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Pending Balance</Text>
+            <Text
+              style={[
+                styles.detailValue,
+                { color: pending > 0 ? colors.warning : colors.accent },
+              ]}
+            >
+              {pending > 0 ? `₹${pending.toLocaleString('en-IN')}` : '₹0 (Paid)'}
+            </Text>
+          </View>
+        </Card>
+
+        {/* Payment History */}
+        <Card style={styles.card}>
+          <Text style={styles.sectionTitle}>Payment History</Text>
+          {paymentHistory.length === 0 ? (
+            <Text style={styles.detailLabel}>No payments recorded yet.</Text>
+          ) : (
+            paymentHistory.map((payment) => (
+              <View key={payment.id} style={styles.historyRow}>
+                <View>
+                  <Text style={styles.detailValue}>
+                    +₹{payment.amount.toLocaleString('en-IN')}
+                  </Text>
+                  <Text style={styles.detailLabel}>
+                    {formatDisplayDate(payment.date)}
+                  </Text>
+                </View>
+                <Badge
+                  label={payment.mode}
+                  variant={payment.mode === 'UPI' ? 'accent' : 'muted'}
+                />
+              </View>
+            ))
+          )}
+        </Card>
+
+        {/* Actions */}
+        <View style={styles.actions}>
+          <Button
+            title="Edit Member"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/admin/member-form',
+                params: { id: member.id },
+              })
+            }
+            fullWidth
+          />
+          <Button
+            title="Renew Membership"
+            variant="primary"
+            onPress={handleOpenRenew}
+            fullWidth
+          />
+          <Button
+            title="Delete Member"
+            variant="danger"
+            onPress={handleDelete}
+            fullWidth
+          />
+        </View>
+      </ScrollView>
+
+      {/* Renew Modal */}
+      <Modal
+        visible={renewVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRenewVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Card variant="elevated" style={styles.modalCard}>
+            <Text style={typography.heading}>Renew Membership</Text>
+            <Text style={styles.modalSubtext}>
+              Select a plan to renew {member.name} from{' '}
+              {formatDisplayDate(renewBaseDate)}.
+            </Text>
+
+            <View style={styles.planRow}>
+              {PLANS.map((option) => {
+                const selected = renewPlan === option;
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => setRenewPlan(option)}
+                    style={[
+                      styles.planChip,
+                      selected && styles.planChipSelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.planText,
+                        selected && styles.planTextSelected,
+                      ]}
+                    >
+                      {option}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.planFee,
+                        selected && styles.planTextSelected,
+                      ]}
+                    >
+                      ₹{PLAN_DEFAULT_FEE[option].toLocaleString('en-IN')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.previewBox}>
+              <Text style={styles.detailLabel}>New Expiry Date</Text>
+              <Text style={[styles.detailValue, { color: colors.accent }]}>
+                {formatDisplayDate(previewRenewExpiry)}
+              </Text>
+            </View>
+
+            <View style={styles.modalActions}>
+              <Button
+                title="Cancel"
+                variant="secondary"
+                onPress={() => setRenewVisible(false)}
+                style={styles.modalBtn}
+              />
+              <Button
+                title="Confirm Renew"
+                onPress={handleConfirmRenew}
+                loading={renewing}
+                style={styles.modalBtn}
+              />
+            </View>
+          </Card>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+    paddingBottom: spacing.xxxl,
+  },
+  card: {
+    gap: spacing.md,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  identity: {
+    flex: 1,
+  },
+  planSubtitle: {
+    ...typography.caption,
+    color: colors.accent,
+    marginTop: spacing.xs,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  infoText: {
+    ...typography.body,
+    fontSize: 14,
+    flex: 1,
+  },
+  sectionTitle: {
+    ...typography.subheading,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  detailLabel: {
+    ...typography.caption,
+  },
+  detailValue: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  historyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  actions: {
+    gap: spacing.md,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    gap: spacing.lg,
+  },
+  modalSubtext: {
+    ...typography.caption,
+    lineHeight: 20,
+  },
+  planRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  planChip: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    gap: 2,
+  },
+  planChipSelected: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  planText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  planFee: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  planTextSelected: {
+    color: colors.accentText,
+  },
+  previewBox: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  modalBtn: {
+    flex: 1,
+  },
+});
