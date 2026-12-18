@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   useCallback,
@@ -6,27 +5,18 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { DEMO_ACCOUNTS } from '../data/mockAuth';
-import { AuthSession, UserAccount } from '../data/types';
-import { normalizeEmail, normalizePhone } from '../utils/validation';
-
-const ACCOUNTS_STORAGE_KEY = '@gym_accounts_v1';
-const SESSION_STORAGE_KEY = '@gym_session_v1';
+import { AuthSession, RegisterRequestDTO } from '../data/types';
+import { ApiError, authService } from '../services';
 
 export type LoginResult =
   | { ok: true; user: AuthSession }
-  | { ok: false; field: 'email' | 'password'; message: string };
+  | { ok: false; field: 'email' | 'password' | 'general'; message: string };
 
-export type RegisterInput = {
-  name: string;
-  phone: string;
-  email: string;
-  password: string;
-};
+export type RegisterInput = RegisterRequestDTO;
 
 export type RegisterResult =
   | { ok: true; user: AuthSession }
-  | { ok: false; field: 'email'; message: string };
+  | { ok: false; field: 'email' | 'general'; message: string };
 
 interface AuthContextValue {
   user: AuthSession | null;
@@ -38,27 +28,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function toSession(account: UserAccount): AuthSession {
-  const { password: _password, ...session } = account;
-  return session;
-}
-
-/** Ensures demo accounts are always present alongside any registered accounts. */
-function mergeWithDemoAccounts(stored: UserAccount[]): UserAccount[] {
-  const merged = [...stored];
-  for (const demo of DEMO_ACCOUNTS) {
-    const exists = merged.some(
-      (acc) => normalizeEmail(acc.email) === normalizeEmail(demo.email)
-    );
-    if (!exists) {
-      merged.unshift(demo);
-    }
-  }
-  return merged;
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [accounts, setAccounts] = useState<UserAccount[]>(DEMO_ACCOUNTS);
   const [user, setUser] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -67,37 +37,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function hydrateAuth() {
       try {
-        const [storedAccountsRaw, storedSessionRaw] = await Promise.all([
-          AsyncStorage.getItem(ACCOUNTS_STORAGE_KEY),
-          AsyncStorage.getItem(SESSION_STORAGE_KEY),
-        ]);
-
-        if (!active) return;
-
-        let loadedAccounts = DEMO_ACCOUNTS;
-        if (storedAccountsRaw) {
-          const parsed = JSON.parse(storedAccountsRaw) as UserAccount[];
-          loadedAccounts = mergeWithDemoAccounts(parsed);
-        } else {
-          await AsyncStorage.setItem(
-            ACCOUNTS_STORAGE_KEY,
-            JSON.stringify(DEMO_ACCOUNTS)
-          );
-        }
-
-        if (active) setAccounts(loadedAccounts);
-
-        if (storedSessionRaw) {
-          const parsedSession = JSON.parse(storedSessionRaw) as AuthSession;
-          const matching = loadedAccounts.find(
-            (acc) => acc.id === parsedSession.id
-          );
-          if (active) {
-            setUser(matching ? toSession(matching) : parsedSession);
-          }
-        }
+        const session = await authService.restoreSession();
+        if (active) setUser(session);
       } catch (error) {
-        console.warn('Failed to load auth state from AsyncStorage:', error);
+        console.warn('Failed to restore auth session:', error);
       } finally {
         if (active) setIsLoading(false);
       }
@@ -111,95 +54,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string): Promise<LoginResult> => {
-      const normalized = normalizeEmail(email);
-      const match = accounts.find(
-        (acc) => normalizeEmail(acc.email) === normalized
-      );
-
-      if (!match) {
-        return {
-          ok: false,
-          field: 'email',
-          message: 'No account found with this email',
-        };
-      }
-
-      if (match.password !== password) {
-        return {
-          ok: false,
-          field: 'password',
-          message: 'Incorrect password',
-        };
-      }
-
-      const session = toSession(match);
-      setUser(session);
       try {
-        await AsyncStorage.setItem(
-          SESSION_STORAGE_KEY,
-          JSON.stringify(session)
-        );
+        const response = await authService.login({ email, password });
+        setUser(response.user);
+        return { ok: true, user: response.user };
       } catch (error) {
-        console.warn('Failed to persist session:', error);
+        if (error instanceof ApiError) {
+          const field =
+            error.field === 'email' || error.field === 'password'
+              ? error.field
+              : 'general';
+          return { ok: false, field, message: error.message };
+        }
+        return {
+          ok: false,
+          field: 'general',
+          message: 'Unable to sign in right now. Please try again.',
+        };
       }
-
-      return { ok: true, user: session };
     },
-    [accounts]
+    []
   );
 
   const register = useCallback(
     async (input: RegisterInput): Promise<RegisterResult> => {
-      const normalized = normalizeEmail(input.email);
-      const exists = accounts.some(
-        (acc) => normalizeEmail(acc.email) === normalized
-      );
-
-      if (exists) {
+      try {
+        const response = await authService.register(input);
+        setUser(response.user);
+        return { ok: true, user: response.user };
+      } catch (error) {
+        if (error instanceof ApiError) {
+          const field = error.field === 'email' ? 'email' : 'general';
+          return { ok: false, field, message: error.message };
+        }
         return {
           ok: false,
-          field: 'email',
-          message: 'An account with this email already exists',
+          field: 'general',
+          message: 'Unable to create account right now. Please try again.',
         };
       }
-
-      const newAccount: UserAccount = {
-        id: `u-${Date.now()}`,
-        name: input.name.trim(),
-        phone: normalizePhone(input.phone),
-        email: normalized,
-        password: input.password,
-        role: 'member',
-        memberId: undefined,
-      };
-
-      const nextAccounts = [...accounts, newAccount];
-      const session = toSession(newAccount);
-
-      setAccounts(nextAccounts);
-      setUser(session);
-
-      try {
-        await Promise.all([
-          AsyncStorage.setItem(
-            ACCOUNTS_STORAGE_KEY,
-            JSON.stringify(nextAccounts)
-          ),
-          AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session)),
-        ]);
-      } catch (error) {
-        console.warn('Failed to persist registered account:', error);
-      }
-
-      return { ok: true, user: session };
     },
-    [accounts]
+    []
   );
 
   const logout = useCallback(async () => {
     setUser(null);
     try {
-      await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+      await authService.logout();
     } catch (error) {
       console.warn('Failed to clear session:', error);
     }

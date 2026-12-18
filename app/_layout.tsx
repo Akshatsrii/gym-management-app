@@ -4,16 +4,19 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../context/AuthContext';
-import { MemberProvider } from '../context/MemberContext';
+import { MemberProvider, useMembers } from '../context/MemberContext';
 import { colors } from '../theme';
 
 function RootNavigator() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
+  const { isLoading: membersLoading } = useMembers();
   const segments = useSegments();
   const router = useRouter();
 
+  const isBooting = authLoading || (Boolean(user) && membersLoading);
+
   useEffect(() => {
-    if (isLoading) return;
+    if (authLoading) return;
 
     const topSegment = segments[0];
 
@@ -29,9 +32,9 @@ function RootNavigator() {
     } else if (user.role === 'member' && topSegment !== 'member') {
       router.replace('/member');
     }
-  }, [user, isLoading, segments, router]);
+  }, [user, authLoading, segments, router]);
 
-  if (isLoading) {
+  if (isBooting) {
     return (
       <View style={styles.loader}>
         <ActivityIndicator size="large" color={colors.accent} />
@@ -66,12 +69,12 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <MemberProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <MemberProvider>
           <StatusBar style="light" />
           <RootNavigator />
-        </AuthProvider>
-      </MemberProvider>
+        </MemberProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

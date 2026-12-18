@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   useCallback,
@@ -6,163 +5,148 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { MOCK_MEMBERS } from '../data/mockMembers';
-import { Member, PaymentMode, PaymentRecord } from '../data/types';
+import {
+  CreateMemberDTO,
+  DietPlan,
+  Member,
+  PaymentMode,
+  PaymentRecord,
+  RecordPaymentDTO,
+  RenewMemberDTO,
+  UpdateMemberDTO,
+} from '../data/types';
+import { memberService } from '../services';
+import { useAuth } from './AuthContext';
 
-const STORAGE_KEY = '@gym_members_v1';
-const PAYMENTS_STORAGE_KEY = '@gym_payments_v1';
-
-export interface RecordPaymentInput {
-  memberId: string;
-  amount: number;
-  date: string;
-  mode: PaymentMode;
-  note?: string;
-}
+export type RecordPaymentInput = RecordPaymentDTO;
 
 interface MemberContextValue {
   members: Member[];
   payments: PaymentRecord[];
   isLoading: boolean;
-  addMember: (member: Member, initialMode?: PaymentMode) => Promise<void>;
-  updateMember: (member: Member) => Promise<void>;
+  refreshData: () => Promise<void>;
+  addMember: (
+    member: Omit<Member, 'id' | 'dietPlan'> | Member,
+    initialMode?: PaymentMode
+  ) => Promise<Member>;
+  updateMember: (member: Member) => Promise<Member>;
   deleteMember: (id: string) => Promise<void>;
+  renewMember: (id: string, payload: RenewMemberDTO) => Promise<Member>;
+  updateDietPlan: (id: string, dietPlan: DietPlan) => Promise<Member>;
   getMemberById: (id: string) => Member | undefined;
-  recordPayment: (input: RecordPaymentInput) => Promise<void>;
+  recordPayment: (input: RecordPaymentDTO) => Promise<void>;
   getPaymentsForMember: (memberId: string) => PaymentRecord[];
   resetMockData: () => Promise<void>;
 }
 
 const MemberContext = createContext<MemberContextValue | undefined>(undefined);
 
-function createSeedPayments(seedMembers: Member[]): PaymentRecord[] {
-  return seedMembers
-    .filter((m) => m.amountPaid > 0)
-    .map((m, index) => ({
-      id: `pay-seed-${m.id}`,
-      memberId: m.id,
-      amount: m.amountPaid,
-      date: m.startDate,
-      mode: index % 2 === 0 ? 'UPI' : 'Cash',
-      note: 'Initial membership payment',
-    }));
-}
-
 export function MemberProvider({ children }: { children: React.ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
   const [members, setMembers] = useState<Member[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const refreshData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await memberService.fetchAll();
+      setMembers(data.members);
+      setPayments(data.payments);
+    } catch (error) {
+      console.warn('Failed to fetch members/payments:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let active = true;
+    if (authLoading) return;
 
-    async function loadData() {
-      try {
-        const [storedMembersRaw, storedPaymentsRaw] = await Promise.all([
-          AsyncStorage.getItem(STORAGE_KEY),
-          AsyncStorage.getItem(PAYMENTS_STORAGE_KEY),
-        ]);
-
-        if (!active) return;
-
-        let loadedMembers = MOCK_MEMBERS;
-        if (storedMembersRaw) {
-          loadedMembers = JSON.parse(storedMembersRaw) as Member[];
-        } else {
-          await AsyncStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(MOCK_MEMBERS)
-          );
-        }
-
-        let loadedPayments: PaymentRecord[];
-        if (storedPaymentsRaw) {
-          loadedPayments = JSON.parse(storedPaymentsRaw) as PaymentRecord[];
-        } else {
-          loadedPayments = createSeedPayments(loadedMembers);
-          await AsyncStorage.setItem(
-            PAYMENTS_STORAGE_KEY,
-            JSON.stringify(loadedPayments)
-          );
-        }
-
-        if (active) {
-          setMembers(loadedMembers);
-          setPayments(loadedPayments);
-        }
-      } catch (error) {
-        console.warn('Failed to load members from AsyncStorage:', error);
-        if (active) {
-          setMembers(MOCK_MEMBERS);
-          setPayments(createSeedPayments(MOCK_MEMBERS));
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
+    if (!user) {
+      setMembers([]);
+      setPayments([]);
+      setIsLoading(false);
+      return;
     }
 
-    loadData();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const persistMembers = useCallback(async (next: Member[]) => {
-    setMembers(next);
-    try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch (error) {
-      console.warn('Failed to save members to AsyncStorage:', error);
-    }
-  }, []);
-
-  const persistPayments = useCallback(async (next: PaymentRecord[]) => {
-    setPayments(next);
-    try {
-      await AsyncStorage.setItem(PAYMENTS_STORAGE_KEY, JSON.stringify(next));
-    } catch (error) {
-      console.warn('Failed to save payments to AsyncStorage:', error);
-    }
-  }, []);
+    refreshData();
+  }, [user?.id, authLoading, refreshData]);
 
   const addMember = useCallback(
-    async (member: Member, initialMode: PaymentMode = 'Cash') => {
-      const nextMembers = [member, ...members];
-      await persistMembers(nextMembers);
+    async (
+      input: Omit<Member, 'id' | 'dietPlan'> | Member,
+      initialMode: PaymentMode = 'Cash'
+    ): Promise<Member> => {
+      const payload: CreateMemberDTO = {
+        name: input.name,
+        phone: input.phone,
+        email: input.email,
+        address: input.address,
+        plan: input.plan,
+        totalFee: input.totalFee,
+        amountPaid: input.amountPaid,
+        startDate: input.startDate,
+        expiryDate: input.expiryDate,
+        initialPaymentMode: initialMode,
+      };
 
-      if (member.amountPaid > 0) {
-        const initialRecord: PaymentRecord = {
-          id: `pay-${Date.now()}`,
-          memberId: member.id,
-          amount: member.amountPaid,
-          date: member.startDate,
-          mode: initialMode,
-          note: 'Initial membership payment',
-        };
-        await persistPayments([initialRecord, ...payments]);
+      const { member, initialPayment } =
+        await memberService.createMember(payload);
+
+      setMembers((prev) => [member, ...prev]);
+      if (initialPayment) {
+        setPayments((prev) => [initialPayment, ...prev]);
       }
+      return member;
     },
-    [members, payments, persistMembers, persistPayments]
+    []
   );
 
-  const updateMember = useCallback(
-    async (updated: Member) => {
-      const next = members.map((m) => (m.id === updated.id ? updated : m));
-      await persistMembers(next);
+  const updateMember = useCallback(async (updated: Member): Promise<Member> => {
+    const payload: UpdateMemberDTO = {
+      name: updated.name,
+      phone: updated.phone,
+      email: updated.email,
+      address: updated.address,
+      plan: updated.plan,
+      totalFee: updated.totalFee,
+      amountPaid: updated.amountPaid,
+      startDate: updated.startDate,
+      expiryDate: updated.expiryDate,
+      dietPlan: updated.dietPlan,
+    };
+
+    const saved = await memberService.updateMember(updated.id, payload);
+    setMembers((prev) => prev.map((m) => (m.id === saved.id ? saved : m)));
+    return saved;
+  }, []);
+
+  const deleteMember = useCallback(async (id: string) => {
+    await memberService.deleteMember(id);
+    setMembers((prev) => prev.filter((m) => m.id !== id));
+    setPayments((prev) => prev.filter((p) => p.memberId !== id));
+  }, []);
+
+  const renewMember = useCallback(
+    async (id: string, payload: RenewMemberDTO): Promise<Member> => {
+      const { member, payment } = await memberService.renewMember(id, payload);
+      setMembers((prev) => prev.map((m) => (m.id === member.id ? member : m)));
+      if (payment) {
+        setPayments((prev) => [payment, ...prev]);
+      }
+      return member;
     },
-    [members, persistMembers]
+    []
   );
 
-  const deleteMember = useCallback(
-    async (id: string) => {
-      const nextMembers = members.filter((m) => m.id !== id);
-      const nextPayments = payments.filter((p) => p.memberId !== id);
-      await Promise.all([
-        persistMembers(nextMembers),
-        persistPayments(nextPayments),
-      ]);
+  const updateDietPlan = useCallback(
+    async (id: string, dietPlan: DietPlan): Promise<Member> => {
+      const saved = await memberService.updateDietPlan(id, dietPlan);
+      setMembers((prev) => prev.map((m) => (m.id === saved.id ? saved : m)));
+      return saved;
     },
-    [members, payments, persistMembers, persistPayments]
+    []
   );
 
   const getMemberById = useCallback(
@@ -170,49 +154,28 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
     [members]
   );
 
-  const recordPayment = useCallback(
-    async ({ memberId, amount, date, mode, note }: RecordPaymentInput) => {
-      const target = members.find((m) => m.id === memberId);
-      if (!target) return;
-
-      const nextPaid = Math.min(target.totalFee, target.amountPaid + amount);
-      const nextMembers = members.map((m) =>
-        m.id === memberId ? { ...m, amountPaid: nextPaid } : m
-      );
-
-      const newRecord: PaymentRecord = {
-        id: `pay-${Date.now()}`,
-        memberId,
-        amount,
-        date,
-        mode,
-        note,
-      };
-      const nextPayments = [newRecord, ...payments];
-
-      await Promise.all([
-        persistMembers(nextMembers),
-        persistPayments(nextPayments),
-      ]);
-    },
-    [members, payments, persistMembers, persistPayments]
-  );
+  const recordPayment = useCallback(async (input: RecordPaymentDTO) => {
+    const { payment, member } = await memberService.recordPayment(input);
+    setMembers((prev) => prev.map((m) => (m.id === member.id ? member : m)));
+    setPayments((prev) => [payment, ...prev]);
+  }, []);
 
   const getPaymentsForMember = useCallback(
     (memberId: string) =>
       payments
         .filter((p) => p.memberId === memberId)
-        .sort((a, b) => b.date.localeCompare(a.date)),
+        .sort(
+          (a, b) =>
+            b.date.localeCompare(a.date) || b.id.localeCompare(a.id)
+        ),
     [payments]
   );
 
   const resetMockData = useCallback(async () => {
-    const seedPayments = createSeedPayments(MOCK_MEMBERS);
-    await Promise.all([
-      persistMembers(MOCK_MEMBERS),
-      persistPayments(seedPayments),
-    ]);
-  }, [persistMembers, persistPayments]);
+    const data = await memberService.resetMockData();
+    setMembers(data.members);
+    setPayments(data.payments);
+  }, []);
 
   return (
     <MemberContext.Provider
@@ -220,9 +183,12 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
         members,
         payments,
         isLoading,
+        refreshData,
         addMember,
         updateMember,
         deleteMember,
+        renewMember,
+        updateDietPlan,
         getMemberById,
         recordPayment,
         getPaymentsForMember,
