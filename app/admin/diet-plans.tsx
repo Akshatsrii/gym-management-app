@@ -16,18 +16,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, EmptyState, Input } from '../../components';
 import { useMembers } from '../../context/MemberContext';
-import { Member } from '../../data/types';
+import { DietPlan, Member } from '../../data/types';
 import { colors, radius, spacing, typography } from '../../theme';
+import {
+  buildDietPlanMessage,
+  hasDietContent as hasDietPlanContent,
+  sendEmailMessage,
+  sendWhatsAppMessage,
+} from '../../utils/messaging';
 
 function hasDietContent(member: Member): boolean {
-  const { breakfast, lunch, snack, dinner, notes } = member.dietPlan;
-  return Boolean(
-    breakfast.trim() ||
-      lunch.trim() ||
-      snack.trim() ||
-      dinner.trim() ||
-      notes.trim()
-  );
+  return hasDietPlanContent(member.dietPlan);
 }
 
 export default function AdminDietPlansScreen() {
@@ -74,18 +73,20 @@ export default function AdminDietPlansScreen() {
     );
   });
 
+  const currentDraftDiet = (): DietPlan => ({
+    breakfast: breakfast.trim(),
+    lunch: lunch.trim(),
+    snack: snack.trim(),
+    dinner: dinner.trim(),
+    notes: notes.trim(),
+  });
+
   const handleSaveDiet = async () => {
     if (!selectedMember) return;
 
     setSaving(true);
     try {
-      await updateDietPlan(selectedMember.id, {
-        breakfast: breakfast.trim(),
-        lunch: lunch.trim(),
-        snack: snack.trim(),
-        dinner: dinner.trim(),
-        notes: notes.trim(),
-      });
+      await updateDietPlan(selectedMember.id, currentDraftDiet());
       Alert.alert(
         'Diet Plan Saved',
         `Updated diet plan for ${selectedMember.name}.`
@@ -98,6 +99,42 @@ export default function AdminDietPlansScreen() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleShareDietWhatsApp = () => {
+    if (!selectedMember) return;
+    const draft = currentDraftDiet();
+    if (!hasDietPlanContent(draft)) {
+      Alert.alert('Empty Diet Plan', 'Add at least one meal or note first.');
+      return;
+    }
+    const msg = buildDietPlanMessage(
+      selectedMember.name,
+      selectedMember.plan,
+      draft
+    );
+    return sendWhatsAppMessage(selectedMember.phone, selectedMember.name, msg);
+  };
+
+  const handleShareDietEmail = () => {
+    if (!selectedMember) return;
+    const draft = currentDraftDiet();
+    if (!hasDietPlanContent(draft)) {
+      Alert.alert('Empty Diet Plan', 'Add at least one meal or note first.');
+      return;
+    }
+    const subject = `Your Gym Diet Plan - IRONPULSE Gym (${selectedMember.name})`;
+    const body = buildDietPlanMessage(
+      selectedMember.name,
+      selectedMember.plan,
+      draft
+    );
+    return sendEmailMessage(
+      selectedMember.email,
+      selectedMember.name,
+      subject,
+      body
+    );
   };
 
   if (!selectedMember) {
@@ -205,6 +242,40 @@ export default function AdminDietPlansScreen() {
               loading={saving}
               fullWidth
             />
+
+            <View style={styles.shareSection}>
+              <Text style={styles.shareTitle}>Send Diet Plan to Member</Text>
+              <View style={styles.shareRow}>
+                <Button
+                  title="WhatsApp"
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={
+                    <Ionicons
+                      name="logo-whatsapp"
+                      size={16}
+                      color={colors.accent}
+                    />
+                  }
+                  onPress={handleShareDietWhatsApp}
+                  style={styles.shareBtn}
+                />
+                <Button
+                  title="Email"
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={
+                    <Ionicons
+                      name="mail-outline"
+                      size={16}
+                      color={colors.text}
+                    />
+                  }
+                  onPress={handleShareDietEmail}
+                  style={styles.shareBtn}
+                />
+              </View>
+            </View>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -332,6 +403,23 @@ const styles = StyleSheet.create({
   formTitle: {
     ...typography.subheading,
     marginBottom: spacing.lg,
+  },
+  shareSection: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    gap: spacing.sm,
+  },
+  shareTitle: {
+    ...typography.caption,
+  },
+  shareRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  shareBtn: {
+    flex: 1,
   },
   modalBackdrop: {
     flex: 1,

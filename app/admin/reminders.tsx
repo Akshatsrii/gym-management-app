@@ -1,14 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
 import React, { useMemo } from 'react';
-import {
-  Alert,
-  FlatList,
-  Linking,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, EmptyState } from '../../components';
 import { useMembers } from '../../context/MemberContext';
@@ -20,31 +13,11 @@ import {
   getMembershipStatus,
 } from '../../utils/date';
 import { getPendingAmount } from '../../utils/member';
-import { normalizeDigits } from '../../utils/validation';
-
-function buildReminderMessage(member: Member): string {
-  const due = getPendingAmount(member);
-  const expiryLabel = formatDisplayDate(member.expiryDate);
-  const dueText =
-    due > 0
-      ? `Pending due amount: ₹${due.toLocaleString('en-IN')}.`
-      : 'Due amount: ₹0 (Paid).';
-
-  return `Hi ${member.name}, this is a reminder from IRONPULSE Gym regarding your ${member.plan} membership (Expiry date: ${expiryLabel}). ${dueText} Please reach out to renew or clear any pending balance.`;
-}
-
-async function openExternalUrl(url: string, failureTitle: string, failureMessage: string) {
-  try {
-    const supported = await Linking.canOpenURL(url);
-    if (!supported) {
-      Alert.alert(failureTitle, failureMessage);
-      return;
-    }
-    await Linking.openURL(url);
-  } catch {
-    Alert.alert(failureTitle, failureMessage);
-  }
-}
+import {
+  buildReminderMessage,
+  sendEmailMessage,
+  sendWhatsAppMessage,
+} from '../../utils/messaging';
 
 export default function RemindersScreen() {
   const { members } = useMembers();
@@ -59,43 +32,18 @@ export default function RemindersScreen() {
       .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
   }, [members]);
 
-  const handleWhatsApp = async (member: Member) => {
-    const digits = normalizeDigits(member.phone).slice(-10);
-    if (digits.length !== 10) {
-      Alert.alert(
-        'Invalid Phone Number',
-        `Cannot open WhatsApp for ${member.name} because the phone number is invalid.`
-      );
-      return;
-    }
-
-    const message = buildReminderMessage(member);
-    const url = `https://wa.me/91${digits}?text=${encodeURIComponent(message)}`;
-    await openExternalUrl(
-      url,
-      'Unable to Open WhatsApp',
-      'WhatsApp or a supported browser is not available on this device.'
+  const handleWhatsApp = (member: Member) => {
+    return sendWhatsAppMessage(
+      member.phone,
+      member.name,
+      buildReminderMessage(member)
     );
   };
 
-  const handleEmail = async (member: Member) => {
-    if (!member.email.trim()) {
-      Alert.alert(
-        'Missing Email',
-        `No email address is saved for ${member.name}.`
-      );
-      return;
-    }
-
+  const handleEmail = (member: Member) => {
     const subject = `Membership Reminder - IRONPULSE Gym (${member.name})`;
     const body = buildReminderMessage(member);
-    const url = `mailto:${member.email.trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-    await openExternalUrl(
-      url,
-      'Unable to Open Email',
-      'No email app is configured on this device to compose mail.'
-    );
+    return sendEmailMessage(member.email, member.name, subject, body);
   };
 
   const renderItem = ({ item }: { item: Member }) => {

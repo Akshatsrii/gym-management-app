@@ -23,6 +23,13 @@ import {
   toISODate,
 } from '../../../utils/date';
 import { getPendingAmount, PLAN_DEFAULT_FEE } from '../../../utils/member';
+import {
+  buildDietPlanMessage,
+  buildSubscriptionDetailsMessage,
+  hasDietContent,
+  sendEmailMessage,
+  sendWhatsAppMessage,
+} from '../../../utils/messaging';
 
 const PLANS: MembershipPlan[] = ['Monthly', 'Quarterly', 'Yearly'];
 
@@ -132,6 +139,54 @@ export default function MemberDetailScreen() {
 
   const renewBaseDate = daysLeft > 0 ? member.expiryDate : toISODate(new Date());
   const previewRenewExpiry = computeExpiryDate(renewBaseDate, renewPlan);
+  const dietAssigned = hasDietContent(member.dietPlan);
+
+  const daysLeftText =
+    daysLeft < 0
+      ? `Expired ${Math.abs(daysLeft)}d ago`
+      : daysLeft === 0
+        ? 'Expires today'
+        : `${daysLeft} days left`;
+
+  const handleShareSubscriptionWhatsApp = () =>
+    sendWhatsAppMessage(
+      member.phone,
+      member.name,
+      buildSubscriptionDetailsMessage(member)
+    );
+
+  const handleShareSubscriptionEmail = () =>
+    sendEmailMessage(
+      member.email,
+      member.name,
+      `Subscription Details - IRONPULSE Gym (${member.name})`,
+      buildSubscriptionDetailsMessage(member)
+    );
+
+  const handleShareDietWhatsApp = () => {
+    if (!dietAssigned) {
+      Alert.alert('No Diet Plan', 'Assign a diet plan to this member first.');
+      return;
+    }
+    return sendWhatsAppMessage(
+      member.phone,
+      member.name,
+      buildDietPlanMessage(member.name, member.plan, member.dietPlan)
+    );
+  };
+
+  const handleShareDietEmail = () => {
+    if (!dietAssigned) {
+      Alert.alert('No Diet Plan', 'Assign a diet plan to this member first.');
+      return;
+    }
+    return sendEmailMessage(
+      member.email,
+      member.name,
+      `Your Diet Plan - IRONPULSE Gym (${member.name})`,
+      buildDietPlanMessage(member.name, member.plan, member.dietPlan)
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
@@ -187,6 +242,24 @@ export default function MemberDetailScreen() {
             </Text>
           </View>
           <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Days Remaining</Text>
+            <Text
+              style={[
+                styles.detailValue,
+                {
+                  color:
+                    daysLeft < 0
+                      ? colors.danger
+                      : daysLeft <= 7
+                        ? colors.warning
+                        : colors.accent,
+                },
+              ]}
+            >
+              {daysLeftText}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Total Fee</Text>
             <Text style={styles.detailValue}>
               ₹{member.totalFee.toLocaleString('en-IN')}
@@ -209,6 +282,138 @@ export default function MemberDetailScreen() {
               {pending > 0 ? `₹${pending.toLocaleString('en-IN')}` : '₹0 (Paid)'}
             </Text>
           </View>
+
+          <View style={styles.shareDivider} />
+
+          <Text style={styles.shareLabel}>Share Subscription Plan Details</Text>
+          <View style={styles.shareRow}>
+            <Button
+              title="WhatsApp"
+              size="sm"
+              variant="primary"
+              leftIcon={
+                <Ionicons
+                  name="logo-whatsapp"
+                  size={16}
+                  color={colors.accentText}
+                />
+              }
+              onPress={handleShareSubscriptionWhatsApp}
+              style={styles.shareBtn}
+            />
+            <Button
+              title="Email"
+              size="sm"
+              variant="secondary"
+              leftIcon={
+                <Ionicons name="mail-outline" size={16} color={colors.text} />
+              }
+              onPress={handleShareSubscriptionEmail}
+              style={styles.shareBtn}
+            />
+          </View>
+        </Card>
+
+        {/* Diet Plan & Sharing */}
+        <Card style={styles.card}>
+          <View style={styles.headerRow}>
+            <Text style={styles.sectionTitle}>Diet Plan</Text>
+            <Badge
+              label={dietAssigned ? 'Assigned' : 'Not Assigned'}
+              variant={dietAssigned ? 'accent' : 'muted'}
+            />
+          </View>
+
+          {dietAssigned ? (
+            <View style={styles.dietList}>
+              <View style={styles.dietRow}>
+                <Text style={styles.dietMealLabel}>Breakfast</Text>
+                <Text style={styles.dietMealText}>
+                  {member.dietPlan.breakfast || '—'}
+                </Text>
+              </View>
+              <View style={styles.dietRow}>
+                <Text style={styles.dietMealLabel}>Lunch</Text>
+                <Text style={styles.dietMealText}>
+                  {member.dietPlan.lunch || '—'}
+                </Text>
+              </View>
+              <View style={styles.dietRow}>
+                <Text style={styles.dietMealLabel}>Snack</Text>
+                <Text style={styles.dietMealText}>
+                  {member.dietPlan.snack || '—'}
+                </Text>
+              </View>
+              <View style={styles.dietRow}>
+                <Text style={styles.dietMealLabel}>Dinner</Text>
+                <Text style={styles.dietMealText}>
+                  {member.dietPlan.dinner || '—'}
+                </Text>
+              </View>
+              {member.dietPlan.notes ? (
+                <View style={styles.dietRow}>
+                  <Text style={styles.dietMealLabel}>Notes</Text>
+                  <Text style={styles.dietMealText}>
+                    {member.dietPlan.notes}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={styles.detailLabel}>
+              No diet plan assigned yet. Create one to share with {member.name}.
+            </Text>
+          )}
+
+          <Button
+            title={dietAssigned ? 'Edit Diet Plan' : 'Assign Diet Plan'}
+            size="sm"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/admin/diet-plans',
+                params: { memberId: member.id },
+              })
+            }
+            fullWidth
+          />
+
+          {dietAssigned ? (
+            <>
+              <View style={styles.shareDivider} />
+              <Text style={styles.shareLabel}>Share Diet Plan</Text>
+              <View style={styles.shareRow}>
+                <Button
+                  title="WhatsApp"
+                  size="sm"
+                  variant="primary"
+                  leftIcon={
+                    <Ionicons
+                      name="logo-whatsapp"
+                      size={16}
+                      color={colors.accentText}
+                    />
+                  }
+                  onPress={handleShareDietWhatsApp}
+                  style={styles.shareBtn}
+                />
+                <Button
+                  title="Email"
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={
+                    <Ionicons
+                      name="mail-outline"
+                      size={16}
+                      color={colors.text}
+                    />
+                  }
+                  onPress={handleShareDietEmail}
+                  style={styles.shareBtn}
+                />
+              </View>
+            </>
+          ) : null}
         </Card>
 
         {/* Payment History */}
@@ -409,6 +614,44 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.md,
+  },
+  shareDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginTop: spacing.xs,
+  },
+  shareLabel: {
+    ...typography.caption,
+  },
+  shareRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  shareBtn: {
+    flex: 1,
+  },
+  dietList: {
+    gap: spacing.sm,
+  },
+  dietRow: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 2,
+  },
+  dietMealLabel: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  dietMealText: {
+    ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
   },
   modalBackdrop: {
     flex: 1,
