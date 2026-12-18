@@ -32,13 +32,21 @@ function hasDietContent(member: Member): boolean {
 
 export default function AdminDietPlansScreen() {
   const { memberId } = useLocalSearchParams<{ memberId?: string }>();
-  const { members, updateMember } = useMembers();
+  const { members, updateDietPlan } = useMembers();
 
   const [selectedId, setSelectedId] = useState<string>(
     memberId ?? members[0]?.id ?? ''
   );
   const [pickerVisible, setPickerVisible] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
+
+  useEffect(() => {
+    if (memberId) {
+      setSelectedId(memberId);
+    } else if (!selectedId && members[0]?.id) {
+      setSelectedId(members[0].id);
+    }
+  }, [memberId, members, selectedId]);
 
   const selectedMember = members.find((m) => m.id === selectedId) ?? members[0];
 
@@ -71,19 +79,21 @@ export default function AdminDietPlansScreen() {
 
     setSaving(true);
     try {
-      await updateMember({
-        ...selectedMember,
-        dietPlan: {
-          breakfast: breakfast.trim(),
-          lunch: lunch.trim(),
-          snack: snack.trim(),
-          dinner: dinner.trim(),
-          notes: notes.trim(),
-        },
+      await updateDietPlan(selectedMember.id, {
+        breakfast: breakfast.trim(),
+        lunch: lunch.trim(),
+        snack: snack.trim(),
+        dinner: dinner.trim(),
+        notes: notes.trim(),
       });
       Alert.alert(
         'Diet Plan Saved',
         `Updated diet plan for ${selectedMember.name}.`
+      );
+    } catch (error) {
+      Alert.alert(
+        'Save Failed',
+        error instanceof Error ? error.message : 'Unable to save diet plan.'
       );
     } finally {
       setSaving(false);
@@ -118,7 +128,10 @@ export default function AdminDietPlansScreen() {
           {/* Member Picker Card */}
           <Card
             style={styles.pickerCard}
-            onPress={() => setPickerVisible(true)}
+            onPress={() => {
+              setMemberSearch('');
+              setPickerVisible(true);
+            }}
           >
             <View style={styles.pickerRow}>
               <View style={styles.pickerInfo}>
@@ -233,6 +246,11 @@ export default function AdminDietPlansScreen() {
               keyExtractor={(item) => item.id}
               style={styles.pickerList}
               keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <Text style={styles.emptySearchText}>
+                  No members match "{memberSearch}"
+                </Text>
+              }
               renderItem={({ item }) => {
                 const isSelected = item.id === selectedMember.id;
                 return (
@@ -356,5 +374,10 @@ const styles = StyleSheet.create({
   optionMeta: {
     ...typography.small,
     marginTop: 2,
+  },
+  emptySearchText: {
+    ...typography.caption,
+    textAlign: 'center',
+    paddingVertical: spacing.xl,
   },
 });

@@ -3,7 +3,7 @@ import DateTimePicker, {
   DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, Input } from '../../components';
+import { Button, Card, EmptyState, Input } from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member, MembershipPlan } from '../../data/types';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -30,6 +30,8 @@ import {
   isDuplicatePhone,
   normalizeEmail,
   normalizePhone,
+  sanitizeNumericInput,
+  sanitizePhoneInput,
   validateEmail,
   validateName,
   validatePhone,
@@ -77,6 +79,20 @@ export default function MemberFormScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+
+  useEffect(() => {
+    if (existingMember) {
+      setName(existingMember.name);
+      setPhone(existingMember.phone.replace(/\D/g, '').slice(-10));
+      setEmail(existingMember.email);
+      setAddress(existingMember.address);
+      setPlan(existingMember.plan);
+      setStartDate(existingMember.startDate.slice(0, 10));
+      setTotalFee(String(existingMember.totalFee));
+      setAmountPaid(String(existingMember.amountPaid));
+      setErrors({});
+    }
+  }, [existingMember?.id]);
 
   // Live read-only expiry calculation
   const expiryDate = useMemo(
@@ -156,43 +172,64 @@ export default function MemberFormScreen() {
       const parsedTotal = Number(totalFee);
       const parsedPaid = amountPaid.trim() === '' ? 0 : Number(amountPaid);
 
-      const memberPayload: Member = {
-        id: existingMember?.id ?? `m-${Date.now()}`,
-        name: name.trim(),
-        phone: `+91 ${normalizePhone(phone)}`,
-        email: normalizeEmail(email),
-        address: address.trim(),
-        plan,
-        totalFee: parsedTotal,
-        amountPaid: parsedPaid,
-        startDate,
-        expiryDate,
-        dietPlan: existingMember?.dietPlan ?? {
-          breakfast: '',
-          lunch: '',
-          snack: '',
-          dinner: '',
-          notes: '',
-        },
-      };
-
-      if (isEditing) {
-        await updateMember(memberPayload);
+      if (isEditing && existingMember) {
+        const updatedPayload: Member = {
+          ...existingMember,
+          name: name.trim(),
+          phone: `+91 ${normalizePhone(phone)}`,
+          email: normalizeEmail(email),
+          address: address.trim(),
+          plan,
+          totalFee: parsedTotal,
+          amountPaid: parsedPaid,
+          startDate,
+          expiryDate,
+        };
+        await updateMember(updatedPayload);
       } else {
-        await addMember(memberPayload);
+        await addMember({
+          name: name.trim(),
+          phone: `+91 ${normalizePhone(phone)}`,
+          email: normalizeEmail(email),
+          address: address.trim(),
+          plan,
+          totalFee: parsedTotal,
+          amountPaid: parsedPaid,
+          startDate,
+          expiryDate,
+        });
       }
 
       Alert.alert(
         'Success',
         isEditing
-          ? `${memberPayload.name}'s details have been updated.`
-          : `${memberPayload.name} has been added.`,
+          ? `${name.trim()}'s details have been updated.`
+          : `${name.trim()} has been added.`,
         [{ text: 'OK', onPress: () => router.back() }]
+      );
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        error instanceof Error ? error.message : 'Could not save member.'
       );
     } finally {
       setSaving(false);
     }
   };
+
+  if (id && !existingMember) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <Stack.Screen options={{ title: 'Edit Member' }} />
+        <EmptyState
+          title="Member not found"
+          description="This member record is unavailable or was deleted."
+          actionLabel="Go Back"
+          onAction={() => router.back()}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
@@ -227,13 +264,13 @@ export default function MemberFormScreen() {
               placeholder="10-digit mobile number"
               value={phone}
               onChangeText={(t) => {
-                setPhone(t);
+                setPhone(sanitizePhoneInput(t));
                 if (errors.phone) {
                   setErrors((p) => ({ ...p, phone: undefined }));
                 }
               }}
               keyboardType="phone-pad"
-              maxLength={10}
+              maxLength={14}
               error={errors.phone}
             />
 
@@ -384,7 +421,7 @@ export default function MemberFormScreen() {
                 placeholder="1500"
                 value={totalFee}
                 onChangeText={(t) => {
-                  setTotalFee(t);
+                  setTotalFee(sanitizeNumericInput(t));
                   if (errors.totalFee) {
                     setErrors((p) => ({ ...p, totalFee: undefined }));
                   }
@@ -399,7 +436,7 @@ export default function MemberFormScreen() {
                 placeholder="0"
                 value={amountPaid}
                 onChangeText={(t) => {
-                  setAmountPaid(t);
+                  setAmountPaid(sanitizeNumericInput(t));
                   if (errors.amountPaid) {
                     setErrors((p) => ({ ...p, amountPaid: undefined }));
                   }

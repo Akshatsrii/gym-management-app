@@ -1,6 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,6 +15,7 @@ import { Button, Card, Input } from '../components';
 import { useAuth } from '../context/AuthContext';
 import { colors, radius, spacing, typography } from '../theme';
 import {
+  sanitizePhoneInput,
   validateConfirmPassword,
   validateEmail,
   validateName,
@@ -76,7 +78,11 @@ export default function AuthScreen() {
     try {
       const result = await login(loginEmail, loginPassword);
       if (!result.ok) {
-        setLoginErrors({ [result.field]: result.message });
+        if (result.field === 'general') {
+          Alert.alert('Login Failed', result.message);
+        } else {
+          setLoginErrors({ [result.field]: result.message });
+        }
       }
     } finally {
       setSubmitting(false);
@@ -107,7 +113,11 @@ export default function AuthScreen() {
         password: regPassword,
       });
       if (!result.ok) {
-        setRegErrors({ [result.field]: result.message });
+        if (result.field === 'general') {
+          Alert.alert('Registration Failed', result.message);
+        } else {
+          setRegErrors({ [result.field]: result.message });
+        }
       }
     } finally {
       setSubmitting(false);
@@ -290,13 +300,13 @@ export default function AuthScreen() {
                   placeholder="10-digit mobile number"
                   value={regPhone}
                   onChangeText={(text) => {
-                    setRegPhone(text);
+                    setRegPhone(sanitizePhoneInput(text));
                     if (regErrors.phone) {
                       setRegErrors((prev) => ({ ...prev, phone: undefined }));
                     }
                   }}
                   keyboardType="phone-pad"
-                  maxLength={10}
+                  maxLength={14}
                   error={regErrors.phone}
                 />
 

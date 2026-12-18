@@ -53,6 +53,17 @@ export function normalizeDigits(value: string): string {
   return value.replace(/\D/g, '');
 }
 
+/** Sanitizes phone input during typing/pasting to at most 10 local digits. */
+export function sanitizePhoneInput(value: string): string {
+  const digits = normalizeDigits(value);
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+/** Strips non-numeric characters for integer currency/amount inputs. */
+export function sanitizeNumericInput(value: string): string {
+  return value.replace(/[^0-9]/g, '');
+}
+
 /** Checks that a 10-digit phone number does not match any existing member (excluding excludeId). */
 export function isDuplicatePhone(
   phone: string,

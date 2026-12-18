@@ -29,7 +29,7 @@ const PLANS: MembershipPlan[] = ['Monthly', 'Quarterly', 'Yearly'];
 export default function MemberDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getMemberById, getPaymentsForMember, updateMember, deleteMember } =
+  const { getMemberById, getPaymentsForMember, renewMember, deleteMember } =
     useMembers();
 
   const member = id ? getMemberById(id) : undefined;
@@ -79,19 +79,24 @@ export default function MemberDetailScreen() {
       const nextExpiryDate = computeExpiryDate(nextStartDate, renewPlan);
       const nextFee = PLAN_DEFAULT_FEE[renewPlan];
 
-      await updateMember({
-        ...member,
+      await renewMember(member.id, {
         plan: renewPlan,
         startDate: nextStartDate,
         expiryDate: nextExpiryDate,
         totalFee: nextFee,
         amountPaid: nextFee,
+        mode: 'UPI',
       });
 
       setRenewVisible(false);
       Alert.alert(
         'Membership Renewed',
         `${member.name}'s ${renewPlan} plan is valid until ${formatDisplayDate(nextExpiryDate)}.`
+      );
+    } catch (error) {
+      Alert.alert(
+        'Renewal Failed',
+        error instanceof Error ? error.message : 'Unable to renew membership.'
       );
     } finally {
       setRenewing(false);
@@ -108,8 +113,17 @@ export default function MemberDetailScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            await deleteMember(member.id);
-            router.back();
+            try {
+              await deleteMember(member.id);
+              router.back();
+            } catch (error) {
+              Alert.alert(
+                'Delete Failed',
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to delete member.'
+              );
+            }
           },
         },
       ]

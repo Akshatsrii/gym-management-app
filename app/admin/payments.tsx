@@ -20,9 +20,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, EmptyState, Input } from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member, PaymentMode } from '../../data/types';
+import { ApiError } from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatDisplayDate, parseISODate, toISODate } from '../../utils/date';
 import { getPendingAmount } from '../../utils/member';
+import { sanitizeNumericInput } from '../../utils/validation';
 
 type PaymentFilter = 'all' | 'paid' | 'due';
 
@@ -123,6 +125,15 @@ export default function PaymentsScreen() {
         'Payment Recorded',
         `₹${parsed.toLocaleString('en-IN')} (${mode}) recorded for ${memberName}.`
       );
+    } catch (error) {
+      if (error instanceof ApiError && error.field === 'amount') {
+        setAmountError(error.message);
+      } else {
+        Alert.alert(
+          'Payment Failed',
+          error instanceof Error ? error.message : 'Unable to record payment.'
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -286,7 +297,7 @@ export default function PaymentsScreen() {
                 placeholder="Enter amount"
                 value={amountText}
                 onChangeText={(t) => {
-                  setAmountText(t);
+                  setAmountText(sanitizeNumericInput(t));
                   if (amountError) setAmountError(undefined);
                 }}
                 keyboardType="numeric"

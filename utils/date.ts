@@ -18,10 +18,15 @@ export function toISODate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-/** Parses a YYYY-MM-DD string into a local-midnight Date. */
+/** Parses a YYYY-MM-DD (or full ISO timestamp) string into a local-midnight Date. */
 export function parseISODate(dateStr: string): Date {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  return new Date(year, (month || 1) - 1, day || 1);
+  const datePart = dateStr.trim().slice(0, 10);
+  const [year, month, day] = datePart.split('-').map(Number);
+  if (!year || !month || !day) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  return new Date(year, month - 1, day);
 }
 
 /** Returns a new Date shifted by the given number of days. */

@@ -64,11 +64,10 @@ export default function AdminDashboardScreen() {
       if (!query) return true;
 
       const nameMatches = member.name.toLowerCase().includes(query);
-      const rawPhone = member.phone.toLowerCase();
-      const phoneDigits = member.phone.replace(/\D/g, '');
+      const localDigits = member.phone.replace(/\D/g, '').slice(-10);
       const phoneMatches =
-        rawPhone.includes(query) ||
-        (digitQuery.length > 0 && phoneDigits.includes(digitQuery));
+        (query.startsWith('+') && member.phone.toLowerCase().includes(query)) ||
+        (digitQuery.length > 0 && localDigits.includes(digitQuery));
 
       return nameMatches || phoneMatches;
     });
