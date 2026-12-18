@@ -350,7 +350,7 @@ erDiagram
 
 ```text
 app/
-├── _layout.tsx            # Root providers (MemberProvider, AuthProvider) & role routing gate
+├── _layout.tsx            # Root providers (AuthProvider, MemberProvider) & role routing gate
 ├── index.tsx              # Initial redirect loader
 ├── auth.tsx               # Login / Register screen
 ├── admin/
@@ -365,11 +365,20 @@ app/
     ├── index.tsx          # Read-only Member Home (Membership & Diet Plan)
     └── profile.tsx        # Member Profile & Logout
 components/                # Button, Input, Card, Badge, EmptyState, MemberCard
-context/                   # AuthContext & MemberContext (AsyncStorage keys: @gym_*)
-data/                      # Types, 8 mock members, demo auth accounts
+context/                   # AuthContext & MemberContext
+data/                      # Types/DTOs, 8 mock members, demo auth accounts
+services/                  # API client + Mock (AsyncStorage) & HTTP backend adapters
 theme/                     # Colors, spacing, border radius, typography
 utils/                     # Date/expiry math, fee helpers, form validation
 ```
+
+---
+
+## 🔌 Backend Integration
+
+All auth and data operations go through `services/authService.ts` and `services/memberService.ts`:
+- By default, `ENV.USE_MOCK_API` in `services/config.ts` is `true` (local AsyncStorage mode).
+- To connect a real REST API, set `USE_MOCK_API = false`, configure `API_BASE_URL` (or `EXPO_PUBLIC_API_URL`), and implement the endpoints documented in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
 
 ---
 
