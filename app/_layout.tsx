@@ -27,10 +27,8 @@ function RootNavigator() {
       return;
     }
 
-    if (user.role === 'admin' && topSegment !== 'admin') {
+    if (topSegment !== 'admin') {
       router.replace('/admin');
-    } else if (user.role === 'member' && topSegment !== 'member') {
-      router.replace('/member');
     }
   }, [user, authLoading, segments, router]);
 
@@ -60,8 +58,6 @@ function RootNavigator() {
       <Stack.Screen name="admin/payments" options={{ title: 'Payments' }} />
       <Stack.Screen name="admin/diet-plans" options={{ title: 'Diet Plans' }} />
       <Stack.Screen name="admin/reminders" options={{ title: 'Reminders' }} />
-      <Stack.Screen name="member/index" options={{ title: 'Member Portal' }} />
-      <Stack.Screen name="member/profile" options={{ title: 'Member Profile' }} />
     </Stack>
   );
 }

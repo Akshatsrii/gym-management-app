@@ -4,17 +4,15 @@ import {
   AuthResponseDTO,
   AuthSession,
   LoginRequestDTO,
-  RegisterRequestDTO,
   UserAccount,
 } from '../data/types';
-import { normalizeEmail, normalizePhone } from '../utils/validation';
+import { normalizeEmail } from '../utils/validation';
 import { ApiError, apiRequest } from './apiClient';
 import { ENV, STORAGE_KEYS } from './config';
 
 export interface IAuthService {
   restoreSession(): Promise<AuthSession | null>;
   login(payload: LoginRequestDTO): Promise<AuthResponseDTO>;
-  register(payload: RegisterRequestDTO): Promise<AuthResponseDTO>;
   logout(): Promise<void>;
 }
 
@@ -23,20 +21,20 @@ function toSession(account: UserAccount): AuthSession {
   return session;
 }
 
-function mergeWithDemoAccounts(stored: UserAccount[]): UserAccount[] {
-  const merged = [...stored];
+function filterAdminAccounts(stored: UserAccount[]): UserAccount[] {
+  const adminList = stored.filter((acc) => acc.role === 'admin');
   for (const demo of DEMO_ACCOUNTS) {
-    const exists = merged.some(
+    const exists = adminList.some(
       (acc) => normalizeEmail(acc.email) === normalizeEmail(demo.email)
     );
     if (!exists) {
-      merged.unshift(demo);
+      adminList.unshift(demo);
     }
   }
-  return merged;
+  return adminList;
 }
 
-async function readAccountsFromStorage(): Promise<UserAccount[]> {
+async function readAdminAccountsFromStorage(): Promise<UserAccount[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEYS.ACCOUNTS);
   if (!raw) {
     await AsyncStorage.setItem(
@@ -46,8 +44,8 @@ async function readAccountsFromStorage(): Promise<UserAccount[]> {
     return DEMO_ACCOUNTS;
   }
   const parsed = JSON.parse(raw) as UserAccount[];
-  const merged = mergeWithDemoAccounts(Array.isArray(parsed) ? parsed : []);
-  return merged;
+  const admins = filterAdminAccounts(Array.isArray(parsed) ? parsed : []);
+  return admins;
 }
 
 /**
@@ -56,19 +54,24 @@ async function readAccountsFromStorage(): Promise<UserAccount[]> {
 class MockAuthService implements IAuthService {
   async restoreSession(): Promise<AuthSession | null> {
     const [accounts, sessionRaw] = await Promise.all([
-      readAccountsFromStorage(),
+      readAdminAccountsFromStorage(),
       AsyncStorage.getItem(STORAGE_KEYS.SESSION),
     ]);
 
     if (!sessionRaw) return null;
 
     const parsedSession = JSON.parse(sessionRaw) as AuthSession;
+    if (parsedSession.role !== 'admin') {
+      await this.logout();
+      return null;
+    }
+
     const matching = accounts.find((acc) => acc.id === parsedSession.id);
     return matching ? toSession(matching) : parsedSession;
   }
 
   async login(payload: LoginRequestDTO): Promise<AuthResponseDTO> {
-    const accounts = await readAccountsFromStorage();
+    const accounts = await readAdminAccountsFromStorage();
     const normalized = normalizeEmail(payload.email);
 
     const match = accounts.find(
@@ -76,7 +79,7 @@ class MockAuthService implements IAuthService {
     );
 
     if (!match) {
-      throw new ApiError('No account found with this email', 404, {
+      throw new ApiError('No admin account found with this email', 404, {
         field: 'email',
       });
     }
@@ -98,42 +101,6 @@ class MockAuthService implements IAuthService {
     return { user: session, token };
   }
 
-  async register(payload: RegisterRequestDTO): Promise<AuthResponseDTO> {
-    const accounts = await readAccountsFromStorage();
-    const normalized = normalizeEmail(payload.email);
-
-    const exists = accounts.some(
-      (acc) => normalizeEmail(acc.email) === normalized
-    );
-    if (exists) {
-      throw new ApiError('An account with this email already exists', 409, {
-        field: 'email',
-      });
-    }
-
-    const newAccount: UserAccount = {
-      id: `u-${Date.now()}`,
-      name: payload.name.trim(),
-      phone: normalizePhone(payload.phone),
-      email: normalized,
-      password: payload.password,
-      role: 'member',
-      memberId: undefined,
-    };
-
-    const nextAccounts = [...accounts, newAccount];
-    const session = toSession(newAccount);
-    const token = `mock-token-${session.id}`;
-
-    await Promise.all([
-      AsyncStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(nextAccounts)),
-      AsyncStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session)),
-      AsyncStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token),
-    ]);
-
-    return { user: session, token };
-  }
-
   async logout(): Promise<void> {
     await Promise.all([
       AsyncStorage.removeItem(STORAGE_KEYS.SESSION),
@@ -145,10 +112,9 @@ class MockAuthService implements IAuthService {
 /**
  * REST API implementation (used when ENV.USE_MOCK_API === false).
  * Expected endpoints:
- * - GET  /auth/me       -> { user: AuthSession }
- * - POST /auth/login    -> AuthResponseDTO
- * - POST /auth/register -> AuthResponseDTO
- * - POST /auth/logout   -> void
+ * - GET  /auth/me     -> { user: AuthSession }
+ * - POST /auth/login  -> AuthResponseDTO
+ * - POST /auth/logout -> void
  */
 class HttpAuthService implements IAuthService {
   async restoreSession(): Promise<AuthSession | null> {
@@ -157,6 +123,10 @@ class HttpAuthService implements IAuthService {
 
     try {
       const response = await apiRequest<{ user: AuthSession }>('/auth/me');
+      if (response.user.role !== 'admin') {
+        await this.logout();
+        return null;
+      }
       await AsyncStorage.setItem(
         STORAGE_KEYS.SESSION,
         JSON.stringify(response.user)
@@ -176,26 +146,6 @@ class HttpAuthService implements IAuthService {
     const response = await apiRequest<AuthResponseDTO>('/auth/login', {
       method: 'POST',
       body: {
-        email: normalizeEmail(payload.email),
-        password: payload.password,
-      },
-      requiresAuth: false,
-    });
-
-    await Promise.all([
-      AsyncStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(response.user)),
-      AsyncStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, response.token),
-    ]);
-
-    return response;
-  }
-
-  async register(payload: RegisterRequestDTO): Promise<AuthResponseDTO> {
-    const response = await apiRequest<AuthResponseDTO>('/auth/register', {
-      method: 'POST',
-      body: {
-        name: payload.name.trim(),
-        phone: normalizePhone(payload.phone),
         email: normalizeEmail(payload.email),
         password: payload.password,
       },

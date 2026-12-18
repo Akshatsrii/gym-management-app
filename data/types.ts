@@ -24,7 +24,7 @@ export interface Member {
   updatedAt?: string;
 }
 
-export type UserRole = 'admin' | 'member';
+export type UserRole = 'admin';
 
 export interface UserAccount {
   id: string;
@@ -33,7 +33,6 @@ export interface UserAccount {
   email: string;
   password: string;
   role: UserRole;
-  memberId?: string;
 }
 
 export type AuthSession = Omit<UserAccount, 'password'>;
@@ -55,13 +54,6 @@ export interface PaymentRecord {
 // ============================================================================
 
 export interface LoginRequestDTO {
-  email: string;
-  password: string;
-}
-
-export interface RegisterRequestDTO {
-  name: string;
-  phone: string;
   email: string;
   password: string;
 }

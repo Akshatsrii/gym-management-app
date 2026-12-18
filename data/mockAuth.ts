@@ -9,13 +9,4 @@ export const DEMO_ACCOUNTS: UserAccount[] = [
     password: 'admin123',
     role: 'admin',
   },
-  {
-    id: 'u-member',
-    name: 'Aarav Sharma',
-    phone: '9876543210',
-    email: 'member@gym.com',
-    password: 'member123',
-    role: 'member',
-    memberId: 'm-1',
-  },
 ];
