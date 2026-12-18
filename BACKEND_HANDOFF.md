@@ -1,4 +1,4 @@
-# Backend Integration Guide (`IRONPULSE Gym`)
+# Backend Integration Guide (`IRONPULSE Gym — Admin App`)
 
 This frontend is architected so a backend developer can switch from local AsyncStorage mocks to a live REST API in **one config change**, without modifying UI screens or React Context business logic.
 
@@ -15,6 +15,7 @@ This frontend is architected so a backend developer can switch from local AsyncS
 
 ## Authentication & Error Format
 
+- **Admin-Only App:** The app is used exclusively by the gym owner (`role: "admin"`). Members do not log in; the gym owner sends subscription details, diet plans, and reminders to members via WhatsApp / Email.
 - **Bearer Token:** All authenticated requests automatically send:
   ```http
   Authorization: Bearer <token>
@@ -34,16 +35,13 @@ This frontend is architected so a backend developer can switch from local AsyncS
 
 ### 1. Auth (`services/authService.ts`)
 
-| Method | Path | Auth | Request Body | Response (`200` / `201`) |
+| Method | Path | Auth | Request Body | Response (`200`) |
 | --- | --- | --- | --- | --- |
 | `POST` | `/auth/login` | No | `{ email, password }` | `{ user: AuthSession, token: string }` |
-| `POST` | `/auth/register` | No | `{ name, phone, email, password }` | `{ user: AuthSession, token: string }` |
 | `GET` | `/auth/me` | Yes | — | `{ user: AuthSession }` |
 | `POST` | `/auth/logout` | Yes | — | `204` or `{ ok: true }` |
 
 **Rules:**
-- Newly registered users default to `role: "member"` and `memberId: null/undefined` until linked or assigned a plan.
-- Return `409` with `{ field: "email", message: "An account with this email already exists" }` on duplicate email.
 - Return `401` with `{ field: "password", message: "Incorrect password" }` when password is wrong.
 - Never include `password` in `AuthSession`.
 
@@ -53,7 +51,7 @@ This frontend is architected so a backend developer can switch from local AsyncS
 
 | Method | Path | Auth | Request Body | Response |
 | --- | --- | --- | --- | --- |
-| `GET` | `/members` | Yes | — | `{ members: Member[] }` |
+| `GET` | `/members` | Yes (Admin) | — | `{ members: Member[] }` |
 | `POST` | `/members` | Yes (Admin) | `CreateMemberDTO` | `{ member: Member, initialPayment?: PaymentRecord }` |
 | `PUT` | `/members/:id` | Yes (Admin) | `UpdateMemberDTO` | `{ member: Member }` |
 | `DELETE` | `/members/:id` | Yes (Admin) | — | `204` or `{ ok: true }` |
@@ -61,7 +59,6 @@ This frontend is architected so a backend developer can switch from local AsyncS
 | `PUT` | `/members/:id/diet-plan` | Yes (Admin) | `DietPlan` | `{ member: Member }` |
 
 **Notes:**
-- For `role: "member"`, `GET /members` can return just the authenticated member's record (`[member]`) or `[]` if no plan is assigned yet; the Member Home screen looks up by `user.memberId` or matching `user.email`.
 - Date fields (`startDate`, `expiryDate`, `date`) can be `YYYY-MM-DD` or ISO-8601 timestamps (the frontend normalizes both).
 - Enforce unique 10-digit phone numbers across members (`409`).
 - Enforce `amountPaid <= totalFee` (`400`).
@@ -72,7 +69,7 @@ This frontend is architected so a backend developer can switch from local AsyncS
 
 | Method | Path | Auth | Request Body | Response |
 | --- | --- | --- | --- | --- |
-| `GET` | `/payments` | Yes | — | `{ payments: PaymentRecord[] }` |
+| `GET` | `/payments` | Yes (Admin) | — | `{ payments: PaymentRecord[] }` |
 | `POST` | `/payments` | Yes (Admin) | `{ memberId, amount, date, mode, note? }` | `{ payment: PaymentRecord, member: Member }` |
 
 **Notes:**

@@ -40,25 +40,20 @@ Manage members, memberships, payments, diet plans and renewal reminders — all 
 
 All state lives in **React Context** and is persisted on-device with **AsyncStorage** — there is **no backend, no Firebase, and no external API**. The app works fully offline and is perfect for demos, prototypes, and small gyms that want a simple digital register.
 
-It serves two roles:
-
-| Role | What they can do |
-| --- | --- |
-| 👑 **Admin** | Manage members, track payments, assign diet plans, send renewal/fee reminders |
-| 🧑‍🤝‍🧑 **Member** | View own membership, expiry, dues and assigned diet plan (read-only) |
+It is built exclusively for the **Gym Owner (Admin)** to manage member records, fees, diet plans, and share subscription details, diet plans, and reminders with members via **WhatsApp** and **Email**.
 
 ---
 
 ## ✨ Highlights
 
-- 🔐 **Role-based routing** — Admin and Member land on different home screens automatically
-- 💾 **Persistent sessions** — stay logged in across app restarts
+- 🔐 **Admin-only access** — secure sign-in with persistent session across restarts
+- 💾 **Persistent offline storage** — all member, fee, and diet data stored locally in AsyncStorage
 - 📊 **Live dashboard stats** — Total / Active / Expiring / Expired members at a glance
 - 💸 **Smart payments** — partial payments, due tracking, Cash / UPI modes
-- 🥗 **Diet plans** — per-member Breakfast, Lunch, Snack, Dinner & Notes
-- 📲 **One-tap reminders** — prefilled WhatsApp and Email messages
+- 🥗 **Diet plans** — per-member Breakfast, Lunch, Snack, Dinner & Notes with one-tap sharing
+- 📲 **WhatsApp & Email sharing** — send subscription plan details, diet plans, and renewal/due reminders directly to members
 - 🌑 **Dark, lime-accented UI** — built for gym-floor readability
-- 🛡️ **TypeScript strict mode** — fully typed codebase
+- 🛡️ **TypeScript strict mode** — fully typed codebase with backend-ready service layer
 
 ---
 
@@ -78,28 +73,20 @@ It serves two roles:
 
 ## 🔄 App Flow
 
-### 1. Startup & Role-Based Routing
+### 1. Startup & Admin Session Flow
 
 ```mermaid
 flowchart TD
-    A([🚀 App Launch]) --> B[Root Layout<br/>MemberProvider + AuthProvider]
-    B --> C{Session found in<br/>AsyncStorage?}
-    C -- No --> D[🔑 Auth Screen]
-    C -- Yes --> E{User role?}
-    D --> F{Login or Register?}
-    F -- Login --> G{Credentials valid?}
-    F -- Register --> H[Validate fields<br/>email · phone · password]
-    H -- Valid --> I[Create user<br/>role = Member]
-    H -- Invalid --> D
+    A([🚀 App Launch]) --> B[Root Layout<br/>AuthProvider + MemberProvider]
+    B --> C{Admin session<br/>in AsyncStorage?}
+    C -- No --> D[🔑 Admin Login Screen]
+    C -- Yes --> J[👑 Admin Dashboard]
+    D --> G{Credentials valid?}
     G -- No --> D
-    G -- Yes --> E
-    I --> E
-    E -- Admin --> J[👑 Admin Dashboard]
-    E -- Member --> K[🧑 Member Home]
+    G -- Yes --> J
 
     style A fill:#C6F432,stroke:#121417,color:#121417
     style J fill:#1C2026,stroke:#C6F432,color:#fff
-    style K fill:#1C2026,stroke:#C6F432,color:#fff
     style D fill:#1C2026,stroke:#FFB020,color:#fff
 ```
 
@@ -226,15 +213,10 @@ flowchart TB
 
 ## 🚀 Features in Detail
 
-### 1. Authentication & Role-Based Routing
-- Gym-branded Auth screen with **Login** and **Register** tabs.
-- Password visibility toggle on all password fields and a keyboard-avoiding scrollable layout.
-- Inline field-level validation:
-  - ✅ Valid email format
-  - ✅ 10-digit phone number
-  - ✅ Password of at least 6 characters, with matching confirm password
-- Persistent login session across app restarts.
-- Automatic role-based routing (**Admin** vs **Member**) and **Profile** screens with logout confirmation for both roles.
+### 1. Admin Authentication
+- Gym-branded Admin Sign In screen (`admin@gym.com / admin123`).
+- Password visibility toggle and keyboard-avoiding scrollable layout.
+- Persistent login session across app restarts and Admin Profile screen with logout confirmation.
 
 ### 2. Admin Dashboard
 - Top bar quick navigation: **Payments**, **Diet Plans**, **Reminders**, and **Profile**.
@@ -253,9 +235,9 @@ flowchart TB
 - Filter members by **All**, **Paid**, or **Due**.
 - **Record Payment** modal enforcing `amount <= due`, with date selection and payment mode (**Cash** or **UPI**).
 
-### 5. Diet Plans
-- **Admin:** Pick any member and create/edit **Breakfast**, **Lunch**, **Snack**, **Dinner**, and **Notes**.
-- **Member Home:** Read-only view of own membership plan, expiry date, days remaining, paid & due amounts, and the assigned diet plan (or an empty state when none is assigned).
+### 5. Diet Plans & Sharing
+- Pick any member and create/edit **Breakfast**, **Lunch**, **Snack**, **Dinner**, and **Notes**.
+- Share the member's **Diet Plan** or **Subscription Plan Details** directly via **WhatsApp** or **Email** from Member Details and Diet Plans.
 
 ### 6. Renewal & Fee Reminders
 - Lists members who are **Expiring**, **Expired**, or have a **Pending Due** balance.
@@ -323,12 +305,11 @@ erDiagram
 
 ---
 
-## 🔑 Demo Accounts
+## 🔑 Demo Admin Account
 
 | Role | Email | Password | Notes |
 | --- | --- | --- | --- |
 | 👑 **Admin** | `admin@gym.com` | `admin123` | Full access to Dashboard, Members, Payments, Diet Plans, Reminders |
-| 🧑 **Member** | `member@gym.com` | `member123` | Linked to mock member **Aarav Sharma** (`Yearly` plan + diet plan) |
 
 ---
 
@@ -350,26 +331,23 @@ erDiagram
 
 ```text
 app/
-├── _layout.tsx            # Root providers (AuthProvider, MemberProvider) & role routing gate
+├── _layout.tsx            # Root providers (AuthProvider, MemberProvider) & auth gate
 ├── index.tsx              # Initial redirect loader
-├── auth.tsx               # Login / Register screen
-├── admin/
-│   ├── index.tsx          # Admin Dashboard
-│   ├── profile.tsx        # Admin Profile & Logout
-│   ├── member-form.tsx    # Add / Edit Member form
-│   ├── member/[id].tsx    # Member Details, Renew, Delete & Payment History
-│   ├── payments.tsx       # Payments & Record Payment modal
-│   ├── diet-plans.tsx     # Admin Diet Plan editor
-│   └── reminders.tsx      # Expiring / Expired / Due reminders (WhatsApp & Email)
-└── member/
-    ├── index.tsx          # Read-only Member Home (Membership & Diet Plan)
-    └── profile.tsx        # Member Profile & Logout
+├── auth.tsx               # Admin Login screen
+└── admin/
+    ├── index.tsx          # Admin Dashboard
+    ├── profile.tsx        # Admin Profile & Logout
+    ├── member-form.tsx    # Add / Edit Member form
+    ├── member/[id].tsx    # Member Details, Renew, Delete, Diet & Subscription sharing
+    ├── payments.tsx       # Payments & Record Payment modal
+    ├── diet-plans.tsx     # Admin Diet Plan editor & WhatsApp/Email share
+    └── reminders.tsx      # Expiring / Expired / Due reminders (WhatsApp & Email)
 components/                # Button, Input, Card, Badge, EmptyState, MemberCard
 context/                   # AuthContext & MemberContext
-data/                      # Types/DTOs, 8 mock members, demo auth accounts
+data/                      # Types/DTOs, 8 mock members, demo admin account
 services/                  # API client + Mock (AsyncStorage) & HTTP backend adapters
 theme/                     # Colors, spacing, border radius, typography
-utils/                     # Date/expiry math, fee helpers, form validation
+utils/                     # Date/expiry math, fee helpers, validation, WhatsApp/Email helpers
 ```
 
 ---
