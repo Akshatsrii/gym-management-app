@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
-import React, { useMemo } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, EmptyState } from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member } from '../../data/types';
-import { colors, spacing, typography } from '../../theme';
+import { colors, radius, spacing, typography } from '../../theme';
 import {
   formatDisplayDate,
   getDaysRemaining,
@@ -19,32 +19,47 @@ import {
   sendWhatsAppMessage,
 } from '../../utils/messaging';
 
+type ReminderFilter = 'all' | 'expired' | 'expiring' | 'due';
+
+const FILTERS: { key: ReminderFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'expiring', label: 'Expiring' },
+  { key: 'expired', label: 'Expired' },
+  { key: 'due', label: 'Fee Due' },
+];
+
 export default function RemindersScreen() {
   const { members } = useMembers();
+  const [filter, setFilter] = useState<ReminderFilter>('all');
 
   const reminderMembers = useMemo(() => {
     return members
       .filter((member) => {
         const status = getMembershipStatus(member.expiryDate);
         const due = getPendingAmount(member);
+
+        if (filter === 'expired') return status === 'expired';
+        if (filter === 'expiring') return status === 'expiring';
+        if (filter === 'due') return due > 0;
         return status === 'expired' || status === 'expiring' || due > 0;
       })
       .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
-  }, [members]);
+  }, [members, filter]);
 
-  const handleWhatsApp = (member: Member) => {
-    return sendWhatsAppMessage(
+  const handleWhatsApp = (member: Member) =>
+    sendWhatsAppMessage(
       member.phone,
       member.name,
       buildReminderMessage(member)
     );
-  };
 
-  const handleEmail = (member: Member) => {
-    const subject = `Membership Reminder - IRONPULSE Gym (${member.name})`;
-    const body = buildReminderMessage(member);
-    return sendEmailMessage(member.email, member.name, subject, body);
-  };
+  const handleEmail = (member: Member) =>
+    sendEmailMessage(
+      member.email,
+      member.name,
+      `Membership Reminder - IRONPULSE Gym (${member.name})`,
+      buildReminderMessage(member)
+    );
 
   const renderItem = ({ item }: { item: Member }) => {
     const status = getMembershipStatus(item.expiryDate);
@@ -130,6 +145,31 @@ export default function RemindersScreen() {
           follow-up
         </Text>
 
+        <View style={styles.chipsWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsRow}
+          >
+            {FILTERS.map((opt) => {
+              const active = filter === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => setFilter(opt.key)}
+                  style={[styles.chip, active && styles.chipActive]}
+                >
+                  <Text
+                    style={[styles.chipText, active && styles.chipTextActive]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         <FlatList
           data={reminderMembers}
           keyExtractor={(item) => item.id}
@@ -149,7 +189,13 @@ export default function RemindersScreen() {
                 />
               }
               title="All Caught Up"
-              description="No members are expiring, expired, or have a pending due balance."
+              description={
+                filter === 'all'
+                  ? 'No members are expiring, expired, or have a pending due balance.'
+                  : 'No members match this reminder filter.'
+              }
+              actionLabel={filter !== 'all' ? 'Show All' : undefined}
+              onAction={filter !== 'all' ? () => setFilter('all') : undefined}
             />
           }
         />
@@ -170,7 +216,34 @@ const styles = StyleSheet.create({
   },
   summaryText: {
     ...typography.caption,
+    marginBottom: spacing.sm,
+  },
+  chipsWrap: {
     marginBottom: spacing.md,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  chip: {
+    paddingVertical: spacing.xs + 3,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.full,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipActive: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  chipText: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  chipTextActive: {
+    color: colors.accentText,
   },
   listContent: {
     paddingBottom: spacing.xxl,

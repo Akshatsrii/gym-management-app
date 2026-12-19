@@ -24,6 +24,7 @@ import {
 } from '../../../utils/date';
 import { getPendingAmount, PLAN_DEFAULT_FEE } from '../../../utils/member';
 import {
+  buildCompleteSummaryMessage,
   buildDietPlanMessage,
   buildSubscriptionDetailsMessage,
   hasDietContent,
@@ -187,6 +188,21 @@ export default function MemberDetailScreen() {
       buildDietPlanMessage(member.name, member.plan, member.dietPlan)
     );
   };
+
+  const handleShareCompleteWhatsApp = () =>
+    sendWhatsAppMessage(
+      member.phone,
+      member.name,
+      buildCompleteSummaryMessage(member)
+    );
+
+  const handleShareCompleteEmail = () =>
+    sendEmailMessage(
+      member.email,
+      member.name,
+      `Complete Gym Plan & Diet - IRONPULSE (${member.name})`,
+      buildCompleteSummaryMessage(member)
+    );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
@@ -439,6 +455,40 @@ export default function MemberDetailScreen() {
               </View>
             ))
           )}
+        </Card>
+
+        {/* Quick Share Full Summary */}
+        <Card style={styles.card}>
+          <Text style={styles.sectionTitle}>Send Complete Plan & Diet</Text>
+          <Text style={styles.detailLabel}>
+            Send subscription details and diet plan together in one message.
+          </Text>
+          <View style={styles.shareRow}>
+            <Button
+              title="WhatsApp All"
+              size="sm"
+              variant="primary"
+              leftIcon={
+                <Ionicons
+                  name="logo-whatsapp"
+                  size={16}
+                  color={colors.accentText}
+                />
+              }
+              onPress={handleShareCompleteWhatsApp}
+              style={styles.shareBtn}
+            />
+            <Button
+              title="Email All"
+              size="sm"
+              variant="secondary"
+              leftIcon={
+                <Ionicons name="mail-outline" size={16} color={colors.text} />
+              }
+              onPress={handleShareCompleteEmail}
+              style={styles.shareBtn}
+            />
+          </View>
         </Card>
 
         {/* Actions */}

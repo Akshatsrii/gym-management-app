@@ -24,6 +24,11 @@ import { ApiError } from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatDisplayDate, parseISODate, toISODate } from '../../utils/date';
 import { getPendingAmount } from '../../utils/member';
+import {
+  buildReminderMessage,
+  sendEmailMessage,
+  sendWhatsAppMessage,
+} from '../../utils/messaging';
 import { sanitizeNumericInput } from '../../utils/validation';
 
 type PaymentFilter = 'all' | 'paid' | 'due';
@@ -186,13 +191,45 @@ export default function PaymentsScreen() {
         </View>
 
         {!isPaid ? (
-          <Button
-            title="Record Payment"
-            size="sm"
-            onPress={() => openRecordModal(item)}
-            fullWidth
-            style={styles.recordBtn}
-          />
+          <View style={styles.rowActions}>
+            <Button
+              title="Record Payment"
+              size="sm"
+              onPress={() => openRecordModal(item)}
+              style={styles.recordBtn}
+            />
+            <Pressable
+              style={styles.remindIconBtn}
+              onPress={() =>
+                sendWhatsAppMessage(
+                  item.phone,
+                  item.name,
+                  buildReminderMessage(item)
+                )
+              }
+              accessibilityLabel="Send WhatsApp Fee Reminder"
+            >
+              <Ionicons
+                name="logo-whatsapp"
+                size={18}
+                color={colors.accent}
+              />
+            </Pressable>
+            <Pressable
+              style={styles.remindIconBtn}
+              onPress={() =>
+                sendEmailMessage(
+                  item.email,
+                  item.name,
+                  `Fee Reminder - IRONPULSE Gym (${item.name})`,
+                  buildReminderMessage(item)
+                )
+              }
+              accessibilityLabel="Send Email Fee Reminder"
+            >
+              <Ionicons name="mail-outline" size={18} color={colors.text} />
+            </Pressable>
+          </View>
         ) : null}
       </Card>
     );
@@ -508,8 +545,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  recordBtn: {
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     marginTop: spacing.xs,
+  },
+  recordBtn: {
+    flex: 1,
+  },
+  remindIconBtn: {
+    width: 38,
+    height: 36,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalBackdrop: {
     flex: 1,
