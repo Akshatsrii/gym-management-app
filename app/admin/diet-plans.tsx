@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, EmptyState, Input } from '../../components';
 import { useMembers } from '../../context/MemberContext';
+import { DIET_TEMPLATES, DietTemplate } from '../../data/dietTemplates';
 import { DietPlan, Member } from '../../data/types';
 import { colors, radius, spacing, typography } from '../../theme';
 import {
@@ -72,6 +73,14 @@ export default function AdminDietPlansScreen() {
       m.name.toLowerCase().includes(q) || m.phone.toLowerCase().includes(q)
     );
   });
+
+  const applyTemplate = (template: DietTemplate) => {
+    setBreakfast(template.dietPlan.breakfast);
+    setLunch(template.dietPlan.lunch);
+    setSnack(template.dietPlan.snack);
+    setDinner(template.dietPlan.dinner);
+    setNotes(template.dietPlan.notes);
+  };
 
   const currentDraftDiet = (): DietPlan => ({
     breakfast: breakfast.trim(),
@@ -195,6 +204,28 @@ export default function AdminDietPlansScreen() {
           {/* Diet Form */}
           <Card style={styles.formCard}>
             <Text style={styles.formTitle}>Meal Schedule & Notes</Text>
+
+            <Text style={styles.templateLabel}>Quick Templates (tap to fill)</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.templateRow}
+            >
+              {DIET_TEMPLATES.map((tpl) => (
+                <Pressable
+                  key={tpl.id}
+                  style={styles.templateChip}
+                  onPress={() => applyTemplate(tpl)}
+                >
+                  <Ionicons
+                    name="flash-outline"
+                    size={13}
+                    color={colors.accent}
+                  />
+                  <Text style={styles.templateChipText}>{tpl.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
 
             <Input
               label="Breakfast"
@@ -402,7 +433,32 @@ const styles = StyleSheet.create({
   },
   formTitle: {
     ...typography.subheading,
+    marginBottom: spacing.sm,
+  },
+  templateLabel: {
+    ...typography.small,
+    marginBottom: spacing.xs + 2,
+  },
+  templateRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
     marginBottom: spacing.lg,
+  },
+  templateChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.md,
+  },
+  templateChipText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
   },
   shareSection: {
     marginTop: spacing.lg,

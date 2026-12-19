@@ -140,3 +140,25 @@ export function buildDietPlanMessage(
   lines.push('', 'Stay consistent and hydrated!');
   return lines.join('\n');
 }
+
+export function buildCompleteSummaryMessage(member: Member): string {
+  const subscriptionPart = buildSubscriptionDetailsMessage(member);
+  if (!hasDietContent(member.dietPlan)) {
+    return subscriptionPart;
+  }
+
+  const dietLines = [
+    '',
+    '--- Diet Plan ---',
+    `• Breakfast: ${member.dietPlan.breakfast.trim() || 'Not specified'}`,
+    `• Lunch: ${member.dietPlan.lunch.trim() || 'Not specified'}`,
+    `• Snack: ${member.dietPlan.snack.trim() || 'Not specified'}`,
+    `• Dinner: ${member.dietPlan.dinner.trim() || 'Not specified'}`,
+  ];
+
+  if (member.dietPlan.notes.trim()) {
+    dietLines.push(`• Notes: ${member.dietPlan.notes.trim()}`);
+  }
+
+  return `${subscriptionPart}\n${dietLines.join('\n')}`;
+}
