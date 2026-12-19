@@ -1,7 +1,8 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -73,15 +74,15 @@ export default function AuthScreen() {
         >
           {/* Gym Logo */}
           <View style={styles.logoContainer}>
-            <View style={styles.logoBadge}>
-              <MaterialCommunityIcons
-                name="dumbbell"
-                size={34}
-                color={colors.accent}
-              />
-            </View>
+            <Image
+              source={require('../assets/gym-logo.jpg')}
+              style={styles.logoImage}
+              resizeMode="cover"
+            />
             <Text style={styles.brandTitle}>IRONPULSE</Text>
-            <Text style={styles.brandSubtitle}>Gym Owner Admin Console</Text>
+            <Text style={styles.brandSubtitle}>
+              Smart Gym & Member Console
+            </Text>
           </View>
 
           {/* Admin Login Card */}
@@ -175,15 +176,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xxl,
   },
-  logoBadge: {
-    width: 68,
-    height: 68,
+  logoImage: {
+    width: 84,
+    height: 84,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
     borderWidth: 1.5,
     borderColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: spacing.md,
   },
   brandTitle: {

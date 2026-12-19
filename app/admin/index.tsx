@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
+  Image,
+  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +17,12 @@ import { useMembers } from '../../context/MemberContext';
 import { Member } from '../../data/types';
 import { colors, radius, spacing, typography } from '../../theme';
 import { getMembershipStatus, MembershipStatus } from '../../utils/date';
+import { getPendingAmount } from '../../utils/member';
+import {
+  buildCompleteSummaryMessage,
+  sendEmailMessage,
+  sendWhatsAppMessage,
+} from '../../utils/messaging';
 
 type StatusFilter = 'all' | MembershipStatus;
 
@@ -31,16 +39,30 @@ export default function AdminDashboardScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<StatusFilter>('all');
 
-  const counts = useMemo(() => {
+  const stats = useMemo(() => {
     let active = 0;
     let expiring = 0;
     let expired = 0;
+    let dueCount = 0;
+    let reminderCount = 0;
+    let totalCollected = 0;
+    let totalPending = 0;
 
     for (const member of members) {
       const status = getMembershipStatus(member.expiryDate);
+      const due = getPendingAmount(member);
+
       if (status === 'active') active += 1;
       else if (status === 'expiring') expiring += 1;
       else expired += 1;
+
+      if (due > 0) dueCount += 1;
+      if (status === 'expiring' || status === 'expired' || due > 0) {
+        reminderCount += 1;
+      }
+
+      totalCollected += member.amountPaid;
+      totalPending += due;
     }
 
     return {
@@ -48,6 +70,10 @@ export default function AdminDashboardScreen() {
       active,
       expiring,
       expired,
+      dueCount,
+      reminderCount,
+      totalCollected,
+      totalPending,
     };
   }, [members]);
 
@@ -73,7 +99,23 @@ export default function AdminDashboardScreen() {
     });
   }, [members, searchQuery, selectedFilter]);
 
-  const hasActiveFilters = searchQuery.trim().length > 0 || selectedFilter !== 'all';
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 || selectedFilter !== 'all';
+
+  const handleQuickWhatsApp = (member: Member) =>
+    sendWhatsAppMessage(
+      member.phone,
+      member.name,
+      buildCompleteSummaryMessage(member)
+    );
+
+  const handleQuickEmail = (member: Member) =>
+    sendEmailMessage(
+      member.email,
+      member.name,
+      `Gym Plan & Diet Summary - IRONPULSE (${member.name})`,
+      buildCompleteSummaryMessage(member)
+    );
 
   const renderMemberItem = ({ item }: { item: Member }) => (
     <MemberCard
@@ -84,184 +126,312 @@ export default function AdminDashboardScreen() {
           params: { id: item.id },
         })
       }
+      onWhatsApp={() => handleQuickWhatsApp(item)}
+      onEmail={() => handleQuickEmail(item)}
     />
+  );
+
+  const listHeader = (
+    <View>
+      {/* Gym Hero Banner */}
+      <ImageBackground
+        source={require('../../assets/gym-hero.jpg')}
+        style={styles.heroBanner}
+        imageStyle={styles.heroImage}
+        resizeMode="cover"
+      >
+        <View style={styles.heroOverlay}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroTag}>
+              <Text style={styles.heroTagText}>GYM OVERVIEW</Text>
+            </View>
+            <Text style={styles.heroActiveText}>
+              {stats.active} Active / {stats.total} Total
+            </Text>
+          </View>
+
+          <View style={styles.heroMetricsRow}>
+            <View style={styles.heroMetric}>
+              <Text style={styles.heroMetricLabel}>Collected Fees</Text>
+              <Text style={styles.heroCollectedValue}>
+                ₹{stats.totalCollected.toLocaleString('en-IN')}
+              </Text>
+            </View>
+            <View style={styles.heroDivider} />
+            <View style={styles.heroMetric}>
+              <Text style={styles.heroMetricLabel}>Pending Dues</Text>
+              <Text style={styles.heroPendingValue}>
+                ₹{stats.totalPending.toLocaleString('en-IN')}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </ImageBackground>
+
+      {/* Easy Labeled Quick Actions (2x2 Grid) */}
+      <Text style={styles.sectionHeading}>Quick Actions</Text>
+      <View style={styles.actionsGrid}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionTile,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => router.push('/admin/member-form')}
+        >
+          <View style={[styles.actionIconBox, styles.accentIconBox]}>
+            <Ionicons
+              name="person-add-outline"
+              size={20}
+              color={colors.accent}
+            />
+          </View>
+          <View style={styles.actionTextCol}>
+            <Text style={styles.actionTitle} numberOfLines={1}>
+              Add Member
+            </Text>
+            <Text style={styles.actionSub} numberOfLines={1}>
+              New registration
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionTile,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => router.push('/admin/payments')}
+        >
+          <View style={[styles.actionIconBox, styles.warningIconBox]}>
+            <Ionicons name="wallet-outline" size={20} color={colors.warning} />
+          </View>
+          <View style={styles.actionTextCol}>
+            <Text style={styles.actionTitle} numberOfLines={1}>
+              Collect Fees
+            </Text>
+            <Text style={styles.actionSub} numberOfLines={1}>
+              {stats.dueCount} pending due
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionTile,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => router.push('/admin/diet-plans')}
+        >
+          <View style={[styles.actionIconBox, styles.accentIconBox]}>
+            <Ionicons
+              name="restaurant-outline"
+              size={20}
+              color={colors.accent}
+            />
+          </View>
+          <View style={styles.actionTextCol}>
+            <Text style={styles.actionTitle} numberOfLines={1}>
+              Diet Plans
+            </Text>
+            <Text style={styles.actionSub} numberOfLines={1}>
+              Create & share
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionTile,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => router.push('/admin/reminders')}
+        >
+          <View style={[styles.actionIconBox, styles.dangerIconBox]}>
+            <Ionicons
+              name="notifications-outline"
+              size={20}
+              color={colors.danger}
+            />
+          </View>
+          <View style={styles.actionTextCol}>
+            <Text style={styles.actionTitle} numberOfLines={1}>
+              Reminders
+            </Text>
+            <Text style={styles.actionSub} numberOfLines={1}>
+              {stats.reminderCount} WhatsApp/Mail
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+
+      {/* Status Counts */}
+      <Text style={styles.sectionHeading}>Members ({stats.total})</Text>
+      <View style={styles.statsRow}>
+        <Pressable
+          style={[
+            styles.statCard,
+            selectedFilter === 'all' && styles.statCardSelected,
+          ]}
+          onPress={() => setSelectedFilter('all')}
+        >
+          <Text style={styles.statValue}>{stats.total}</Text>
+          <Text
+            style={styles.statLabel}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            Total
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[
+            styles.statCard,
+            selectedFilter === 'active' && styles.statCardSelected,
+          ]}
+          onPress={() => setSelectedFilter('active')}
+        >
+          <Text style={[styles.statValue, { color: colors.accent }]}>
+            {stats.active}
+          </Text>
+          <Text
+            style={styles.statLabel}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            Active
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[
+            styles.statCard,
+            selectedFilter === 'expiring' && styles.statCardSelected,
+          ]}
+          onPress={() => setSelectedFilter('expiring')}
+        >
+          <Text style={[styles.statValue, { color: colors.warning }]}>
+            {stats.expiring}
+          </Text>
+          <Text
+            style={styles.statLabel}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            Expiring
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[
+            styles.statCard,
+            selectedFilter === 'expired' && styles.statCardSelected,
+          ]}
+          onPress={() => setSelectedFilter('expired')}
+        >
+          <Text style={[styles.statValue, { color: colors.danger }]}>
+            {stats.expired}
+          </Text>
+          <Text
+            style={styles.statLabel}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            Expired
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Search Input */}
+      <Input
+        placeholder="Search member by name or phone..."
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        containerStyle={styles.searchContainer}
+        leftIcon={
+          <Ionicons name="search-outline" size={18} color={colors.muted} />
+        }
+        rightElement={
+          searchQuery.length > 0 ? (
+            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color={colors.muted} />
+            </Pressable>
+          ) : null
+        }
+      />
+
+      {/* Filter Chips */}
+      <View style={styles.chipsWrapper}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}
+        >
+          {FILTER_OPTIONS.map((option) => {
+            const active = selectedFilter === option.key;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => setSelectedFilter(option.key)}
+                style={[styles.chip, active && styles.chipActive]}
+              >
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </View>
   );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.container}>
-        {/* Top Bar */}
+        {/* Pinned Brand Top Bar */}
         <View style={styles.topBar}>
-          <View style={styles.titleBlock}>
-            <Text style={styles.title} numberOfLines={1}>
-              Dashboard
-            </Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
-              IRONPULSE Admin
-            </Text>
+          <View style={styles.brandRow}>
+            <Image
+              source={require('../../assets/gym-logo.jpg')}
+              style={styles.topLogo}
+              resizeMode="cover"
+            />
+            <View style={styles.titleBlock}>
+              <Text style={styles.title} numberOfLines={1}>
+                IRONPULSE
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1}>
+                Gym Admin Console
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.topActions}>
-            <Pressable
-              style={styles.iconBtn}
-              onPress={() => router.push('/admin/payments')}
-              accessibilityLabel="Payments"
-            >
-              <Ionicons name="wallet-outline" size={20} color={colors.text} />
-            </Pressable>
-
-            <Pressable
-              style={styles.iconBtn}
-              onPress={() => router.push('/admin/diet-plans')}
-              accessibilityLabel="Diet Plans"
-            >
-              <Ionicons
-                name="restaurant-outline"
-                size={20}
-                color={colors.text}
-              />
-            </Pressable>
-
-            <Pressable
-              style={styles.iconBtn}
-              onPress={() => router.push('/admin/reminders')}
-              accessibilityLabel="Reminders"
-            >
-              <Ionicons
-                name="notifications-outline"
-                size={20}
-                color={colors.text}
-              />
-            </Pressable>
-
-            <Pressable
-              style={styles.iconBtn}
-              onPress={() => router.push('/admin/profile')}
-              accessibilityLabel="Profile"
-            >
-              <Ionicons
-                name="person-circle-outline"
-                size={22}
-                color={colors.accent}
-              />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Status Counts */}
-        <View style={styles.statsRow}>
           <Pressable
-            style={[
-              styles.statCard,
-              selectedFilter === 'all' && styles.statCardSelected,
+            style={({ pressed }) => [
+              styles.profilePill,
+              pressed && styles.pressed,
             ]}
-            onPress={() => setSelectedFilter('all')}
+            onPress={() => router.push('/admin/profile')}
+            accessibilityLabel="Admin Profile"
           >
-            <Text style={styles.statValue}>{counts.total}</Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
-              Total
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.statCard,
-              selectedFilter === 'active' && styles.statCardSelected,
-            ]}
-            onPress={() => setSelectedFilter('active')}
-          >
-            <Text style={[styles.statValue, { color: colors.accent }]}>
-              {counts.active}
-            </Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
-              Active
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.statCard,
-              selectedFilter === 'expiring' && styles.statCardSelected,
-            ]}
-            onPress={() => setSelectedFilter('expiring')}
-          >
-            <Text style={[styles.statValue, { color: colors.warning }]}>
-              {counts.expiring}
-            </Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
-              Expiring
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.statCard,
-              selectedFilter === 'expired' && styles.statCardSelected,
-            ]}
-            onPress={() => setSelectedFilter('expired')}
-          >
-            <Text style={[styles.statValue, { color: colors.danger }]}>
-              {counts.expired}
-            </Text>
-            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
-              Expired
-            </Text>
+            <Ionicons
+              name="person-circle-outline"
+              size={20}
+              color={colors.accent}
+            />
+            <Text style={styles.profileText}>Profile</Text>
           </Pressable>
         </View>
 
-        {/* Search Input */}
-        <Input
-          placeholder="Search by name or phone..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          containerStyle={styles.searchContainer}
-          leftIcon={
-            <Ionicons name="search-outline" size={18} color={colors.muted} />
-          }
-          rightElement={
-            searchQuery.length > 0 ? (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={colors.muted}
-                />
-              </Pressable>
-            ) : null
-          }
-        />
-
-        {/* Filter Chips */}
-        <View style={styles.chipsWrapper}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsRow}
-          >
-            {FILTER_OPTIONS.map((option) => {
-              const active = selectedFilter === option.key;
-              return (
-                <Pressable
-                  key={option.key}
-                  onPress={() => setSelectedFilter(option.key)}
-                  style={[styles.chip, active && styles.chipActive]}
-                >
-                  <Text
-                    style={[styles.chipText, active && styles.chipTextActive]}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Member List */}
+        {/* Scrollable Dashboard + Member List */}
         <FlatList
           data={filteredMembers}
           keyExtractor={(item) => item.id}
           renderItem={renderMemberItem}
+          ListHeaderComponent={listHeader}
           contentContainerStyle={[
             styles.listContent,
             filteredMembers.length === 0 && styles.emptyListContent,
@@ -281,16 +451,16 @@ export default function AdminDashboardScreen() {
               description={
                 hasActiveFilters
                   ? 'Try a different name, phone number, or status filter.'
-                  : 'No members added yet.'
+                  : 'Tap + below to add your first gym member.'
               }
-              actionLabel={hasActiveFilters ? 'Clear Filters' : undefined}
+              actionLabel={hasActiveFilters ? 'Clear Filters' : 'Add Member'}
               onAction={
                 hasActiveFilters
                   ? () => {
                       setSearchQuery('');
                       setSelectedFilter('all');
                     }
-                  : undefined
+                  : () => router.push('/admin/member-form')
               }
             />
           }
@@ -298,10 +468,7 @@ export default function AdminDashboardScreen() {
 
         {/* Floating + Button */}
         <Pressable
-          style={({ pressed }) => [
-            styles.fab,
-            pressed && styles.fabPressed,
-          ]}
+          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
           onPress={() => router.push('/admin/member-form')}
           accessibilityLabel="Add Member"
         >
@@ -321,6 +488,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: spacing.lg,
   },
+  pressed: {
+    opacity: 0.84,
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -328,33 +498,167 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
   },
-  titleBlock: {
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     flex: 1,
     marginRight: spacing.sm,
+    gap: spacing.sm + 2,
+  },
+  topLogo: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  titleBlock: {
+    flex: 1,
   },
   title: {
-    ...typography.title,
-    fontSize: 24,
+    ...typography.heading,
+    fontSize: 19,
+    letterSpacing: 1,
   },
   subtitle: {
     ...typography.small,
     color: colors.accent,
-    marginTop: 2,
   },
-  topActions: {
+  profilePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs + 2,
-  },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
+    gap: 6,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.md,
+  },
+  profileText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  heroBanner: {
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.lg,
+  },
+  heroImage: {
+    borderRadius: radius.lg,
+  },
+  heroOverlay: {
+    backgroundColor: 'rgba(18, 20, 23, 0.72)',
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  heroTag: {
+    backgroundColor: colors.accentMuted,
+    borderRadius: radius.full,
+    paddingVertical: 3,
+    paddingHorizontal: spacing.sm + 2,
+  },
+  heroTagText: {
+    color: colors.accent,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  heroActiveText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  heroMetricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  heroMetric: {
+    flex: 1,
+  },
+  heroDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: colors.border,
+    marginHorizontal: spacing.md,
+  },
+  heroMetricLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  heroCollectedValue: {
+    color: colors.accent,
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  heroPendingValue: {
+    color: colors.warning,
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  sectionHeading: {
+    ...typography.subheading,
+    fontSize: 15,
+    marginBottom: spacing.sm,
+  },
+  actionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  actionTile: {
+    width: '48.6%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  actionIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  accentIconBox: {
+    backgroundColor: colors.accentMuted,
+  },
+  warningIconBox: {
+    backgroundColor: colors.warningMuted,
+  },
+  dangerIconBox: {
+    backgroundColor: colors.dangerMuted,
+  },
+  actionTextCol: {
+    flex: 1,
+  },
+  actionTitle: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  actionSub: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 1,
   },
   statsRow: {
     flexDirection: 'row',
@@ -418,7 +722,6 @@ const styles = StyleSheet.create({
   },
   emptyListContent: {
     flexGrow: 1,
-    justifyContent: 'center',
   },
   fab: {
     position: 'absolute',
