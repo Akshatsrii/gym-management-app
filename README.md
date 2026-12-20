@@ -4,7 +4,7 @@
 
 ### A modern, offline-first Gym Management mobile app
 
-Manage members, memberships, payments, diet plans and renewal reminders — all from your phone, with **zero backend**.
+Manage members, memberships, payments, diet plans, and renewal reminders — with one-tap **WhatsApp** & **Email** sharing and **zero backend** required out of the box.
 
 ![React Native](https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![Expo](https://img.shields.io/badge/Expo_SDK_58-000020?style=for-the-badge&logo=expo&logoColor=white)
@@ -26,9 +26,10 @@ Manage members, memberships, payments, diet plans and renewal reminders — all 
 - [Features in Detail](#-features-in-detail)
 - [Data Model](#-data-model)
 - [Business Rules](#-business-rules)
-- [Demo Accounts](#-demo-accounts)
+- [Demo Admin Account](#-demo-admin-account)
 - [Theme Palette](#-theme-palette)
 - [Project Structure](#-project-structure)
+- [Backend Integration](#-backend-integration)
 - [Getting Started](#-getting-started)
 - [Roadmap](#-roadmap)
 
@@ -36,24 +37,24 @@ Manage members, memberships, payments, diet plans and renewal reminders — all 
 
 ## 🔍 Overview
 
-**IRONPULSE** is a frontend-only gym management app built with **React Native**, **Expo (SDK 58)**, **TypeScript** and **Expo Router**.
+**IRONPULSE** is an **Admin-only** gym management mobile application built with **React Native**, **Expo (SDK 58)**, **TypeScript**, and **Expo Router**.
 
-All state lives in **React Context** and is persisted on-device with **AsyncStorage** — there is **no backend, no Firebase, and no external API**. The app works fully offline and is perfect for demos, prototypes, and small gyms that want a simple digital register.
+By default, all data lives locally on-device using **React Context** + **AsyncStorage** (`ENV.USE_MOCK_API = true`), so it works completely offline with no backend setup. When you are ready to connect a server, all auth and data operations are already isolated behind a typed `services/` adapter layer ready for REST API integration (see [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md)).
 
-It is built exclusively for the **Gym Owner (Admin)** to manage member records, fees, diet plans, and share subscription details, diet plans, and reminders with members via **WhatsApp** and **Email**.
+Members do not log into the app — the gym owner manages all records and sends **subscription plan details**, **diet plans**, and **fee/expiry reminders** directly via **WhatsApp** and **Email**.
 
 ---
 
 ## ✨ Highlights
 
-- 🔐 **Admin-only access** — secure sign-in with persistent session across restarts
-- 💾 **Persistent offline storage** — all member, fee, and diet data stored locally in AsyncStorage
-- 📊 **Live dashboard stats** — Total / Active / Expiring / Expired members at a glance
-- 💸 **Smart payments** — partial payments, due tracking, Cash / UPI modes
-- 🥗 **Diet plans** — per-member Breakfast, Lunch, Snack, Dinner & Notes with one-tap sharing
-- 📲 **WhatsApp & Email sharing** — send subscription plan details, diet plans, and renewal/due reminders directly to members
-- 🌑 **Dark, lime-accented UI** — built for gym-floor readability
-- 🛡️ **TypeScript strict mode** — fully typed codebase with backend-ready service layer
+- 🔐 **Admin-only console** — branded sign-in with persistent session across app restarts
+- 🏋️ **Gym-styled dashboard** — custom gym logo, dark hero revenue banner, and labeled 2×2 Quick Actions
+- 📊 **Live status & fee metrics** — Collected Fees, Pending Dues, and Total / Active / Expiring / Expired counts
+- 💸 **Smart payments** — partial payments (`<= due`), Cash / UPI modes, payment history, and instant fee reminders
+- 🥗 **Diet plans & templates** — Breakfast, Lunch, Snack, Dinner & Notes with 1-tap **Weight Loss / Muscle Gain / Balanced Veg** templates
+- 📲 **WhatsApp & Email sharing** — send subscription details, diet plans, complete summaries, or due reminders in one tap
+- 🔌 **Backend-ready architecture** — clean `services/` layer (`Mock*` & `Http*` adapters) + full API guide in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md)
+- 🛡️ **TypeScript strict mode** — fully typed UI, context, DTOs, and helpers
 
 ---
 
@@ -63,7 +64,8 @@ It is built exclusively for the **Gym Owner (Admin)** to manage member records, 
 | --- | --- |
 | **Framework** | React Native + Expo (`expo-router`) |
 | **Language** | TypeScript (strict mode) |
-| **State** | React Context API |
+| **State** | React Context API (`AuthContext`, `MemberContext`) |
+| **Service Layer** | `services/` (`Mock*` AsyncStorage & `Http*` REST client) |
 | **Persistence** | `@react-native-async-storage/async-storage` |
 | **Icons** | `@expo/vector-icons` |
 | **Date Picker** | `@react-native-community/datetimepicker` |
@@ -78,7 +80,7 @@ It is built exclusively for the **Gym Owner (Admin)** to manage member records, 
 ```mermaid
 flowchart TD
     A([🚀 App Launch]) --> B[Root Layout<br/>AuthProvider + MemberProvider]
-    B --> C{Admin session<br/>in AsyncStorage?}
+    B --> C{Admin session<br/>restored?}
     C -- No --> D[🔑 Admin Login Screen]
     C -- Yes --> J[👑 Admin Dashboard]
     D --> G{Credentials valid?}
@@ -94,15 +96,16 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    DASH[📊 Dashboard] --> PAY[💳 Payments]
+    DASH[📊 Dashboard] --> PAY[💳 Collect Fees]
     DASH --> DIET[🥗 Diet Plans]
     DASH --> REM[🔔 Reminders]
-    DASH --> PROF[👤 Profile]
+    DASH --> PROF[👤 Profile & Reset]
     DASH --> ADD[➕ Add Member]
     DASH --> DET[📄 Member Details]
     DET --> EDIT[✏️ Edit Member]
     DET --> RENEW[🔁 Renew Plan]
     DET --> DEL[🗑️ Delete Member]
+    DET --> SHARE[📲 WhatsApp / Email Share]
     DET --> HIST[🧾 Payment History]
     PROF --> LOGOUT[🚪 Logout]
 
@@ -128,7 +131,7 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-    A([Open Payments]) --> B[View Total Collected<br/>& Total Pending]
+    A([Open Collect Fees]) --> B[View Total Collected<br/>& Total Pending]
     B --> C[Filter: All / Paid / Due]
     C --> D[Select member with due]
     D --> E[Open Record Payment modal]
@@ -137,32 +140,32 @@ flowchart TD
     G -- No --> H[❌ Show validation error]
     H --> F
     G -- Yes --> I[Update amountPaid<br/>+ add payment history entry]
-    I --> J[Persist to AsyncStorage]
-    J --> K([✅ Summary cards refresh in real time])
+    I --> J[Persist via MemberService]
+    J --> K([✅ Summary & member totals refresh])
 
     style K fill:#C6F432,stroke:#121417,color:#121417
     style H fill:#1C2026,stroke:#FF5A5F,color:#fff
 ```
 
-### 5. Reminder Flow
+### 5. WhatsApp & Email Sharing Flow
 
 ```mermaid
 flowchart TD
-    A([Open Reminders]) --> B[Scan all members]
-    B --> C{Expiring, Expired<br/>or Pending Due?}
-    C -- No --> D[Not listed]
-    C -- Yes --> E[Show in reminder list]
-    E --> F{Choose channel}
-    F -- WhatsApp --> G["wa.me/91‹phone›?text=…"]
-    F -- Email --> H["mailto:…"]
-    G --> I[Linking.openURL]
-    H --> I
-    I --> J{App available?}
-    J -- Yes --> K([📲 Prefilled message opens])
-    J -- No --> L[⚠️ Graceful error alert]
+    A([Dashboard / Member Detail / Diet / Reminders]) --> B{Message Type}
+    B -- Subscription --> C[Plan · Dates · Days Left · Paid · Due]
+    B -- Diet Plan --> D[Breakfast · Lunch · Snack · Dinner · Notes]
+    B -- Complete Summary --> E[Subscription + Diet combined]
+    B -- Reminder --> F[Name · Expiry Date · Due Amount]
+    C & D & E & F --> G{Channel}
+    G -- WhatsApp --> H["wa.me/91‹phone›?text=…"]
+    G -- Email --> I["mailto:‹email›?subject=…&body=…"]
+    H & I --> J[Linking.openURL]
+    J --> K{App available?}
+    K -- Yes --> L([📲 Prefilled message opens])
+    K -- No --> M[⚠️ Graceful error alert]
 
-    style K fill:#C6F432,stroke:#121417,color:#121417
-    style L fill:#1C2026,stroke:#FFB020,color:#fff
+    style L fill:#C6F432,stroke:#121417,color:#121417
+    style M fill:#1C2026,stroke:#FFB020,color:#fff
 ```
 
 ---
@@ -174,7 +177,6 @@ flowchart TB
     subgraph UI["🖥️ UI Layer — Expo Router screens"]
         AUTH[auth.tsx]
         ADM[admin/*]
-        MEM[member/*]
     end
 
     subgraph COMP["🧩 Components"]
@@ -186,63 +188,73 @@ flowchart TB
         MC[MemberContext]
     end
 
+    subgraph SVC["🔌 Service Layer — services/*"]
+        ASVC[authService]
+        MSVC[memberService]
+    end
+
     subgraph UTIL["🛠️ Utils"]
-        U1[Date & expiry math]
-        U2[Fee helpers]
-        U3[Form validation]
+        U1[date.ts · member.ts]
+        U2[validation.ts · messaging.ts]
     end
 
-    subgraph STORE["💾 Persistence"]
-        AS[(AsyncStorage<br/>@gym_* keys)]
+    subgraph BACKEND["💾 Storage / API"]
+        AS[(AsyncStorage<br/>USE_MOCK_API = true)]
+        API[(REST API<br/>USE_MOCK_API = false)]
     end
 
-    DATA[📦 Mock data<br/>8 members · demo accounts]
+    DATA[📦 Seed & Templates<br/>8 mock members · diet templates]
 
     UI --> COMP
     UI --> STATE
     UI --> UTIL
-    STATE --> AS
-    DATA -. seeds on first run .-> STATE
+    STATE --> SVC
+    SVC --> AS
+    SVC -. swap via config .-> API
+    DATA -. seeds on first run .-> AS
 
     style UI fill:#1C2026,stroke:#C6F432,color:#fff
     style STATE fill:#1C2026,stroke:#C6F432,color:#fff
-    style STORE fill:#1C2026,stroke:#FFB020,color:#fff
+    style SVC fill:#1C2026,stroke:#C6F432,color:#fff
+    style BACKEND fill:#1C2026,stroke:#FFB020,color:#fff
 ```
 
 ---
 
 ## 🚀 Features in Detail
 
-### 1. Admin Authentication
-- Gym-branded Admin Sign In screen (`admin@gym.com / admin123`).
-- Password visibility toggle and keyboard-avoiding scrollable layout.
-- Persistent login session across app restarts and Admin Profile screen with logout confirmation.
+### 1. Admin Authentication & Profile
+- Branded Admin Sign In screen (`admin@gym.com / admin123`) with `assets/gym-logo.jpg`, password show/hide toggle, and keyboard-safe layout.
+- Persistent session across app restarts.
+- **Admin Profile** screen showing gym summary metrics (Total Members, Total Collected, Total Pending Due), **Reset Demo Data**, and **Logout** confirmation.
 
-### 2. Admin Dashboard
-- Top bar quick navigation: **Payments**, **Diet Plans**, **Reminders**, and **Profile**.
-- Live member counts: **Total**, **Active**, **Expiring** (within 7 days), and **Expired** (before today).
-- Search by member name or phone number, plus status filter chips and empty states.
-- Floating `+` action button to add new members.
+### 2. Gym Dashboard
+- Pinned brand top bar + scrollable **Hero Gym Card** (`assets/gym-hero.jpg`) showing **Collected Fees** and **Pending Dues**.
+- **2×2 Labeled Quick Actions:** **Add Member**, **Collect Fees**, **Diet Plans**, and **Reminders** with live counts.
+- Live tappable status cards (**Total**, **Active**, **Expiring**, **Expired**), name/phone search, status chips, and floating `+` button.
+- Enhanced `MemberCard` with initials avatar, phone, address, paid/due tag, days remaining, and 1-tap **WhatsApp**, **Email**, and **Details** actions.
 
 ### 3. Member Management (Add / Edit / Renew / Delete)
-- Add/Edit form with Name, Phone, Email, Address, Plan (`Monthly`, `Quarterly`, `Yearly`), Start Date picker, Total Fee, and Amount Paid.
+- Add/Edit form with Name, 10-digit Phone, Email, Address, Plan (`Monthly`, `Quarterly`, `Yearly`), Start Date picker, Total Fee, and Amount Paid.
 - Live read-only **Expiry Date** calculation (`+1`, `+3`, or `+12` calendar months).
-- Validation for required fields, duplicate phone numbers, and `amountPaid <= totalFee`.
-- Member Detail screen supporting **Edit**, **Renew** (plan selection modal), **Delete** (with confirmation), and **Payment History**.
+- Validation for required fields, duplicate 10-digit phone numbers, and `amountPaid <= totalFee`.
+- Member Detail screen supporting **Edit**, **Renew** (plan modal that logs a renewal payment record), **Delete** (confirmation dialog), **Payment History**, **Diet Plan** preview, and 1-tap **WhatsApp / Email** sharing for Subscription Details, Diet Plan, or **Complete Plan & Diet** together.
 
 ### 4. Payments Tracking
 - Summary cards for **Total Collected** and **Total Pending**, updated in real time.
 - Filter members by **All**, **Paid**, or **Due**.
-- **Record Payment** modal enforcing `amount <= due`, with date selection and payment mode (**Cash** or **UPI**).
+- **Record Payment** modal enforcing `amount <= due`, with date picker and **Cash** / **UPI** mode selection.
+- Quick **WhatsApp** & **Email** fee reminder buttons directly on rows with pending dues.
 
-### 5. Diet Plans & Sharing
-- Pick any member and create/edit **Breakfast**, **Lunch**, **Snack**, **Dinner**, and **Notes**.
-- Share the member's **Diet Plan** or **Subscription Plan Details** directly via **WhatsApp** or **Email** from Member Details and Diet Plans.
+### 5. Diet Plans & Quick Templates
+- Searchable member picker modal with assignment status badges (`Has Diet` / `No Diet`).
+- 1-tap **Quick Templates** (**Weight Loss**, **Muscle Gain**, **Balanced Veg**) to prefill **Breakfast**, **Lunch**, **Snack**, **Dinner**, and **Notes**.
+- Save diet plans and immediately share via **WhatsApp** or **Email**.
 
 ### 6. Renewal & Fee Reminders
-- Lists members who are **Expiring**, **Expired**, or have a **Pending Due** balance.
-- Manual **WhatsApp** (`https://wa.me/91<phone>?text=...`) and **Email** (`mailto:...`) actions via React Native `Linking`, prefilled with member name, expiry date, and due amount.
-- Graceful error handling if no app can open the link.
+- Lists members who are **Expiring** (`<= 7` days), **Expired** (`< 0` days), or have a **Pending Due** balance.
+- Filter chips: **All**, **Expiring**, **Expired**, **Fee Due**.
+- Manual **WhatsApp** (`https://wa.me/91<phone>?text=...`) and **Email** (`mailto:...`) actions prefilled with member name, expiry date, and due amount, with graceful error alerts if no handler app is available.
 
 ---
 
@@ -250,14 +262,16 @@ flowchart TB
 
 ```mermaid
 erDiagram
-    USER ||--o| MEMBER : "linked to (member role)"
+    ADMIN ||--o{ MEMBER : "manages"
     MEMBER ||--o{ PAYMENT : "has history"
     MEMBER ||--o| DIET_PLAN : "assigned"
 
-    USER {
+    ADMIN {
+        string id
+        string name
+        string phone
         string email
-        string password
-        string role "admin | member"
+        string role "admin"
     }
     MEMBER {
         string id
@@ -272,9 +286,12 @@ erDiagram
         number amountPaid
     }
     PAYMENT {
+        string id
+        string memberId
         number amount
         date date
         string mode "Cash | UPI"
+        string note
     }
     DIET_PLAN {
         string breakfast
@@ -285,7 +302,7 @@ erDiagram
     }
 ```
 
-> The exact TypeScript types live in `data/`.
+> All TypeScript domain models and API DTOs live in [`data/types.ts`](data/types.ts).
 
 ---
 
@@ -293,15 +310,15 @@ erDiagram
 
 | Rule | Logic |
 | --- | --- |
-| **Expiry date** | `startDate` + 1 month (Monthly) / 3 months (Quarterly) / 12 months (Yearly) |
-| **Active** | Expiry date is more than 7 days away |
-| **Expiring** | Expiry date falls within the next 7 days |
-| **Expired** | Expiry date is before today |
-| **Due amount** | `totalFee − amountPaid` |
-| **Payment limit** | Recorded `amount` must be `≤ due` |
-| **Fee validation** | `amountPaid ≤ totalFee` while adding/editing |
-| **Unique phone** | Duplicate phone numbers are rejected |
-| **New registrations** | Always get the **Member** role with no active plan |
+| **Expiry date** | `startDate` + 1 month (Monthly) / 3 months (Quarterly) / 12 months (Yearly), clamped to month-end |
+| **Active** | Expiry date is more than 7 days away (`daysLeft > 7`) |
+| **Expiring** | Expiry date falls within the next 7 days (`0 <= daysLeft <= 7`) |
+| **Expired** | Expiry date is before today (`daysLeft < 0`) |
+| **Renewal start date** | If `daysLeft > 0`, starts from current `expiryDate`; otherwise starts from today |
+| **Due amount** | `Math.max(0, totalFee − amountPaid)` |
+| **Payment limit** | Recorded `amount` must be `> 0` and `<= due` |
+| **Fee validation** | `amountPaid <= totalFee` while adding or editing |
+| **Unique phone** | Duplicate 10-digit phone numbers are rejected |
 
 ---
 
@@ -335,28 +352,32 @@ app/
 ├── index.tsx              # Initial redirect loader
 ├── auth.tsx               # Admin Login screen
 └── admin/
-    ├── index.tsx          # Admin Dashboard
-    ├── profile.tsx        # Admin Profile & Logout
+    ├── index.tsx          # Admin Dashboard (hero banner, quick actions, member list)
+    ├── profile.tsx        # Admin Profile, summary stats, Reset Demo Data & Logout
     ├── member-form.tsx    # Add / Edit Member form
     ├── member/[id].tsx    # Member Details, Renew, Delete, Diet & Subscription sharing
-    ├── payments.tsx       # Payments & Record Payment modal
-    ├── diet-plans.tsx     # Admin Diet Plan editor & WhatsApp/Email share
+    ├── payments.tsx       # Payments, Record Payment modal & fee reminder actions
+    ├── diet-plans.tsx     # Admin Diet Plan editor, templates & WhatsApp/Email share
     └── reminders.tsx      # Expiring / Expired / Due reminders (WhatsApp & Email)
+assets/
+├── gym-logo.jpg           # Custom dark & lime gym emblem logo
+└── gym-hero.jpg           # Moody dark gym interior dashboard banner
 components/                # Button, Input, Card, Badge, EmptyState, MemberCard
 context/                   # AuthContext & MemberContext
-data/                      # Types/DTOs, 8 mock members, demo admin account
+data/                      # Types/DTOs, 8 mock members, demo admin, diet templates
 services/                  # API client + Mock (AsyncStorage) & HTTP backend adapters
 theme/                     # Colors, spacing, border radius, typography
 utils/                     # Date/expiry math, fee helpers, validation, WhatsApp/Email helpers
+BACKEND_HANDOFF.md         # Complete backend developer guide, DB schema & REST contracts
 ```
 
 ---
 
 ## 🔌 Backend Integration
 
-All auth and data operations go through `services/authService.ts` and `services/memberService.ts`:
-- By default, `ENV.USE_MOCK_API` in `services/config.ts` is `true` (local AsyncStorage mode).
-- To connect a real REST API, set `USE_MOCK_API = false`, configure `API_BASE_URL` (or `EXPO_PUBLIC_API_URL`), and implement the endpoints documented in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
+All auth and data operations flow through `services/authService.ts` and `services/memberService.ts`:
+- By default, `ENV.USE_MOCK_API` in [`services/config.ts`](services/config.ts) is `true` (local AsyncStorage mode).
+- To connect a live REST API, set `USE_MOCK_API = false`, configure `API_BASE_URL` (or `EXPO_PUBLIC_API_URL`), and implement the 11 endpoints documented in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
 
 ---
 
@@ -385,19 +406,19 @@ All auth and data operations go through `services/authService.ts` and `services/
 | Command | Description |
 | --- | --- |
 | `npm start` | Start Expo dev server |
-| `npm run android` | Launch on Android |
-| `npm run ios` | Launch on iOS |
+| `npm run android` | Launch on Android emulator / USB device |
+| `npm run ios` | Launch on iOS simulator |
 | `npm run web` | Launch in web browser |
 | `npx tsc --noEmit` | Run TypeScript type check |
 
 ### Resetting Demo Data
-Since everything is stored locally, clearing the app's storage (or reinstalling the app) resets it to the original mock data.
+Open **Admin Profile → Reset Demo Data** inside the app (or clear app storage) to restore the 8 default mock members and payment records.
 
 ---
 
 ## 🗺️ Roadmap
 
-- [ ] Backend sync (cloud database) for multi-device use
+- [ ] Backend sync (REST API + PostgreSQL) via [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md)
 - [ ] Automated reminders via push notifications
 - [ ] Attendance / check-in tracking
 - [ ] Workout plans alongside diet plans
