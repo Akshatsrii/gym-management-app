@@ -377,7 +377,7 @@ BACKEND_HANDOFF.md         # Complete backend developer guide, DB schema & REST 
 
 All auth and data operations flow through `services/authService.ts` and `services/memberService.ts`:
 - By default, `ENV.USE_MOCK_API` in [`services/config.ts`](services/config.ts) is `true` (local AsyncStorage mode).
-- To connect a live REST API, set `USE_MOCK_API = false`, configure `API_BASE_URL` (or `EXPO_PUBLIC_API_URL`), and implement the 11 endpoints documented in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
+- To connect a live REST API, copy [`.env.example`](.env.example) to `.env`, set `EXPO_PUBLIC_API_URL`, flip `USE_MOCK_API = false`, and implement the 11 endpoints documented in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
 
 ---
 
