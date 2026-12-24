@@ -1,7 +1,10 @@
 import PaymentController from "../Controllers/PaymentController.js";
 import express from "express";
-const router =express.Router();
+import isAdmin from "../middlewares/isAdmin.js";
 
-router.post("/payments/create/:id",PaymentController.createPayment);
+const router = express.Router();
+
+router.get("/payments", isAdmin, PaymentController.getPayments);
+router.post("/payments/create/:id", isAdmin, PaymentController.createPayment);
 
 export default router;

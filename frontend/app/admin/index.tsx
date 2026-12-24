@@ -2,9 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Image,
   ImageBackground,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,32 +16,48 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EmptyState, Input, MemberCard } from '../../components';
+import { Button, Card, EmptyState, Input, MemberCard } from '../../components';
 import { useMembers } from '../../context/MemberContext';
-import { Member } from '../../data/types';
+import { Member, PaymentMode } from '../../data/types';
 import { colors, radius, spacing, typography } from '../../theme';
-import { getMembershipStatus, MembershipStatus } from '../../utils/date';
+import {
+  getMembershipStatus,
+  MembershipStatus,
+  toISODate,
+} from '../../utils/date';
 import { getPendingAmount } from '../../utils/member';
 import {
   buildCompleteSummaryMessage,
   sendEmailMessage,
   sendWhatsAppMessage,
 } from '../../utils/messaging';
+import { sanitizeNumericInput } from '../../utils/validation';
 
-type StatusFilter = 'all' | MembershipStatus;
+type StatusFilter = 'all' | MembershipStatus | 'due' | 'paid';
 
 const FILTER_OPTIONS: { key: StatusFilter; label: string }[] = [
   { key: 'all', label: 'All' },
+  { key: 'due', label: 'Pending Fee' },
+  { key: 'paid', label: 'Paid' },
   { key: 'active', label: 'Active' },
   { key: 'expiring', label: 'Expiring' },
   { key: 'expired', label: 'Expired' },
 ];
 
+const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash'];
+
 export default function AdminDashboardScreen() {
   const router = useRouter();
-  const { members } = useMembers();
+  const { members, recordPayment } = useMembers();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<StatusFilter>('all');
+
+  // Inline Quick Payment modal state
+  const [payMember, setPayMember] = useState<Member | null>(null);
+  const [payAmountText, setPayAmountText] = useState('');
+  const [payMode, setPayMode] = useState<PaymentMode>('UPI');
+  const [payError, setPayError] = useState<string | undefined>();
+  const [paySaving, setPaySaving] = useState(false);
 
   const stats = useMemo(() => {
     let active = 0;
@@ -83,7 +103,11 @@ export default function AdminDashboardScreen() {
 
     return members.filter((member) => {
       const status = getMembershipStatus(member.expiryDate);
-      if (selectedFilter !== 'all' && status !== selectedFilter) {
+      if (selectedFilter === 'due') {
+        if (getPendingAmount(member) <= 0) return false;
+      } else if (selectedFilter === 'paid') {
+        if (getPendingAmount(member) > 0) return false;
+      } else if (selectedFilter !== 'all' && status !== selectedFilter) {
         return false;
       }
 
@@ -117,6 +141,69 @@ export default function AdminDashboardScreen() {
       buildCompleteSummaryMessage(member)
     );
 
+  const openQuickPayModal = (member: Member) => {
+    const due = getPendingAmount(member);
+    setPayMember(member);
+    setPayAmountText(String(due));
+    setPayMode('UPI');
+    setPayError(undefined);
+  };
+
+  const closeQuickPayModal = () => {
+    if (paySaving) return;
+    setPayMember(null);
+    setPayError(undefined);
+  };
+
+  const handleConfirmQuickPay = async () => {
+    if (!payMember) return;
+    const due = getPendingAmount(payMember);
+    const parsed = Number(payAmountText);
+
+    if (!payAmountText.trim() || Number.isNaN(parsed) || parsed <= 0) {
+      setPayError('Enter an amount greater than 0');
+      return;
+    }
+    if (parsed > due) {
+      setPayError(
+        `Amount cannot exceed due (₹${due.toLocaleString('en-IN')})`
+      );
+      return;
+    }
+
+    setPaySaving(true);
+    try {
+      await recordPayment({
+        memberId: payMember.id,
+        amount: parsed,
+        date: toISODate(new Date()),
+        mode: payMode,
+      });
+
+      const remaining = Math.max(0, due - parsed);
+      const targetName = payMember.name;
+      setPayMember(null);
+      setPayError(undefined);
+      Alert.alert(
+        'Payment Recorded',
+        remaining === 0
+          ? `₹${parsed.toLocaleString('en-IN')} collected from ${targetName}. Status is now Paid.`
+          : `₹${parsed.toLocaleString('en-IN')} collected from ${targetName}. Remaining due: ₹${remaining.toLocaleString('en-IN')}.`
+      );
+    } catch (error) {
+      Alert.alert(
+        'Payment Failed',
+        error instanceof Error ? error.message : 'Unable to record payment.'
+      );
+    } finally {
+      setPaySaving(false);
+    }
+  };
+
+  const activeDue = payMember ? getPendingAmount(payMember) : 0;
+  const enteredPay = Math.max(0, Number(payAmountText) || 0);
+  const remainingAfterPay = Math.max(0, activeDue - enteredPay);
+
   const renderMemberItem = ({ item }: { item: Member }) => (
     <MemberCard
       member={item}
@@ -126,6 +213,7 @@ export default function AdminDashboardScreen() {
           params: { id: item.id },
         })
       }
+      onPayDue={() => openQuickPayModal(item)}
       onWhatsApp={() => handleQuickWhatsApp(item)}
       onEmail={() => handleQuickEmail(item)}
     />
@@ -475,6 +563,172 @@ export default function AdminDashboardScreen() {
           <Ionicons name="add" size={28} color={colors.accentText} />
         </Pressable>
       </View>
+
+      {/* Quick Collect Payment Modal */}
+      <Modal
+        visible={Boolean(payMember)}
+        transparent
+        animationType="fade"
+        onRequestClose={closeQuickPayModal}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <Card variant="elevated" style={styles.modalCard}>
+            <Text style={typography.heading}>Collect Payment</Text>
+            {payMember ? (
+              <>
+                <Text style={styles.modalSub}>
+                  {payMember.name} · {payMember.plan}
+                </Text>
+
+                <View style={styles.dueSummaryBox}>
+                  <View style={styles.dueSummaryRow}>
+                    <Text style={styles.dueSummaryLabel}>Plan Total</Text>
+                    <Text style={styles.dueSummaryVal}>
+                      ₹{payMember.totalFee.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                  <View style={styles.dueSummaryRow}>
+                    <Text style={styles.dueSummaryLabel}>Paid So Far</Text>
+                    <Text style={styles.dueSummaryVal}>
+                      ₹{payMember.amountPaid.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                  <View style={styles.dueSummaryRow}>
+                    <Text style={styles.dueSummaryLabel}>Current Due</Text>
+                    <Text
+                      style={[
+                        styles.dueSummaryVal,
+                        { color: colors.warning },
+                      ]}
+                    >
+                      ₹{activeDue.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.presetRow}>
+                  <Pressable
+                    onPress={() => {
+                      setPayAmountText(String(activeDue));
+                      setPayError(undefined);
+                    }}
+                    style={[
+                      styles.presetChip,
+                      enteredPay === activeDue && styles.presetChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presetText,
+                        enteredPay === activeDue && styles.presetTextActive,
+                      ]}
+                    >
+                      Pay Full Due (₹{activeDue.toLocaleString('en-IN')})
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setPayAmountText('');
+                      setPayError(undefined);
+                    }}
+                    style={[
+                      styles.presetChip,
+                      enteredPay !== activeDue && styles.presetChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presetText,
+                        enteredPay !== activeDue && styles.presetTextActive,
+                      ]}
+                    >
+                      Manual Amount
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Input
+                  label="Amount Paying Now (₹)"
+                  placeholder="Enter amount"
+                  value={payAmountText}
+                  onChangeText={(text) => {
+                    setPayAmountText(sanitizeNumericInput(text));
+                    if (payError) setPayError(undefined);
+                  }}
+                  keyboardType="numeric"
+                  error={payError}
+                />
+
+                <View>
+                  <Text style={styles.modeHeading}>Payment Mode</Text>
+                  <View style={styles.modeRow}>
+                    {PAYMENT_MODES.map((m) => {
+                      const selected = payMode === m;
+                      return (
+                        <Pressable
+                          key={m}
+                          onPress={() => setPayMode(m)}
+                          style={[
+                            styles.modeChip,
+                            selected && styles.modeChipSelected,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.modeText,
+                              selected && styles.modeTextSelected,
+                            ]}
+                          >
+                            {m}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.remainingRow}>
+                  <Text style={styles.dueSummaryLabel}>
+                    Remaining After Payment
+                  </Text>
+                  <Text
+                    style={[
+                      styles.dueSummaryVal,
+                      {
+                        color:
+                          remainingAfterPay === 0
+                            ? colors.accent
+                            : colors.warning,
+                      },
+                    ]}
+                  >
+                    ₹{remainingAfterPay.toLocaleString('en-IN')}
+                  </Text>
+                </View>
+
+                <View style={styles.modalActions}>
+                  <Button
+                    title="Cancel"
+                    variant="secondary"
+                    disabled={paySaving}
+                    onPress={closeQuickPayModal}
+                    style={styles.modalBtn}
+                  />
+                  <Button
+                    title="Save Payment"
+                    onPress={handleConfirmQuickPay}
+                    loading={paySaving}
+                    style={styles.modalBtn}
+                  />
+                </View>
+              </>
+            ) : null}
+          </Card>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -742,5 +996,113 @@ const styles = StyleSheet.create({
   fabPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.96 }],
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.76)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    gap: spacing.md,
+  },
+  modalSub: {
+    ...typography.caption,
+  },
+  dueSummaryBox: {
+    backgroundColor: colors.background,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  dueSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  dueSummaryLabel: {
+    ...typography.caption,
+    color: colors.muted,
+  },
+  dueSummaryVal: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  presetChip: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  presetChipActive: {
+    backgroundColor: colors.accentMuted,
+    borderColor: colors.accent,
+  },
+  presetText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  presetTextActive: {
+    color: colors.accent,
+  },
+  modeHeading: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: spacing.xs + 2,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  modeChip: {
+    flex: 1,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  modeChipSelected: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  modeText: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  modeTextSelected: {
+    color: colors.accentText,
+  },
+  remainingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  modalBtn: {
+    flex: 1,
   },
 });

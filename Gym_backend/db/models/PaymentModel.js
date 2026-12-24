@@ -29,6 +29,21 @@ const PaymentModel = {
         );
         return toPaymentDTO(rows[0]);
     },
+
+    async find() {
+        const { rows } = await pool.query(
+            `SELECT ${columns} FROM payments ORDER BY payment_date DESC, created_at DESC`
+        );
+        return rows.map(toPaymentDTO);
+    },
+
+    async findByUserId(userId) {
+        const { rows } = await pool.query(
+            `SELECT ${columns} FROM payments WHERE user_id = $1 ORDER BY payment_date DESC, created_at DESC`,
+            [userId]
+        );
+        return rows.map(toPaymentDTO);
+    },
 };
 
 export default PaymentModel;

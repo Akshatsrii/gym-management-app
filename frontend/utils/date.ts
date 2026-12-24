@@ -1,10 +1,17 @@
+import { getPlanMonths } from '../data/plans';
 import { MembershipPlan } from '../data/types';
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 export type MembershipStatus = 'active' | 'expiring' | 'expired';
 
-export const PLAN_MONTHS: Record<MembershipPlan, number> = {
+export const PLAN_MONTHS: Record<string, number> = {
+  '1 Month': 1,
+  '3 Months': 3,
+  '6 Months': 6,
+  '1 Year': 12,
+  'Girls Offer': 1,
+  'Personal Training': 1,
   Monthly: 1,
   Quarterly: 3,
   Yearly: 12,
@@ -46,13 +53,13 @@ export function addMonths(date: Date, months: number): Date {
   return new Date(targetYear, normalizedMonth, day);
 }
 
-/** Computes expiry YYYY-MM-DD from startDate (YYYY-MM-DD) + plan duration (1, 3, or 12 months). */
+/** Computes expiry YYYY-MM-DD from startDate (YYYY-MM-DD) + plan duration in months. */
 export function computeExpiryDate(
   startDateISO: string,
   plan: MembershipPlan
 ): string {
   const start = parseISODate(startDateISO);
-  return toISODate(addMonths(start, PLAN_MONTHS[plan]));
+  return toISODate(addMonths(start, getPlanMonths(plan)));
 }
 
 /** Returns a YYYY-MM-DD string offset from today (or an optional reference date). */

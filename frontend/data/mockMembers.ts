@@ -2,8 +2,8 @@ import { Member } from './types';
 import { relativeISODate } from '../utils/date';
 
 /**
- * Generates 8 mock members anchored to today's date so active,
- * expiring-within-7-days, expired, and pending-payment states are always represented.
+ * Generates 8 mock members anchored to today's date covering all Lean & Fit Gym plans,
+ * active, expiring-within-7-days, expired, paid, and pending-payment states.
  */
 export function createMockMembers(baseDate = new Date()): Member[] {
   return [
@@ -13,9 +13,10 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 98765 43210',
       email: 'aarav.sharma@example.com',
       address: '42 Indiranagar 100ft Rd, Bengaluru',
-      plan: 'Yearly',
-      totalFee: 14000,
-      amountPaid: 14000,
+      dateOfBirth: '1997-04-12',
+      plan: '1 Year',
+      totalFee: 6000,
+      amountPaid: 6000,
       startDate: relativeISODate(-120, baseDate),
       expiryDate: relativeISODate(245, baseDate),
       dietPlan: {
@@ -32,11 +33,12 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 98112 34567',
       email: 'priya.nair@example.com',
       address: '18 Koramangala 4th Block, Bengaluru',
-      plan: 'Quarterly',
-      totalFee: 4000,
-      amountPaid: 4000,
-      startDate: relativeISODate(-35, baseDate),
-      expiryDate: relativeISODate(55, baseDate),
+      dateOfBirth: '1999-09-23',
+      plan: 'Girls Offer',
+      totalFee: 800,
+      amountPaid: 800,
+      startDate: relativeISODate(-12, baseDate),
+      expiryDate: relativeISODate(18, baseDate),
       dietPlan: {
         breakfast: 'Moong dal chilla (2), mint chutney, Greek yogurt',
         lunch: '150g tofu stir-fry, 2 multigrain rotis, cucumber salad',
@@ -51,9 +53,10 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 99001 22334',
       email: 'rohan.verma@example.com',
       address: '77 HSR Layout Sector 2, Bengaluru',
-      plan: 'Monthly',
-      totalFee: 1500,
-      amountPaid: 800,
+      dateOfBirth: '1998-02-08',
+      plan: '1 Month',
+      totalFee: 1000,
+      amountPaid: 500,
       startDate: relativeISODate(-10, baseDate),
       expiryDate: relativeISODate(20, baseDate),
       dietPlan: {
@@ -61,7 +64,7 @@ export function createMockMembers(baseDate = new Date()): Member[] {
         lunch: 'Chicken curry (150g), 2 chapatis, mixed salad',
         snack: 'Protein shake and 1 apple',
         dinner: 'Egg bhurji (3 eggs), stir-fried beans and carrots',
-        notes: 'Pending balance ₹700 due on next visit. Focus on compound lifts.',
+        notes: 'Pending balance ₹500 due on next visit. Focus on compound lifts.',
       },
     },
     {
@@ -70,17 +73,18 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 97405 66789',
       email: 'sneha.k@example.com',
       address: '11 Jayanagar 3rd Block, Bengaluru',
-      plan: 'Yearly',
-      totalFee: 14000,
-      amountPaid: 9000,
+      dateOfBirth: '1996-11-15',
+      plan: '6 Months',
+      totalFee: 4500,
+      amountPaid: 2500,
       startDate: relativeISODate(-45, baseDate),
-      expiryDate: relativeISODate(320, baseDate),
+      expiryDate: relativeISODate(135, baseDate),
       dietPlan: {
         breakfast: 'Overnight chia oats with whey and sliced strawberries',
         lunch: '150g grilled salmon, sweet potato mash, asparagus',
         snack: '150g low-fat curd with flax seeds',
         dinner: 'Clear vegetable soup and 120g herb-grilled tofu',
-        notes: '2nd installment of ₹5,000 scheduled this month.',
+        notes: '2nd installment of ₹2,000 scheduled this month.',
       },
     },
     {
@@ -89,9 +93,10 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 98204 55112',
       email: 'kabir.mehta@example.com',
       address: '5 Whitefield Main Rd, Bengaluru',
-      plan: 'Monthly',
-      totalFee: 1500,
-      amountPaid: 1500,
+      dateOfBirth: '1995-07-19',
+      plan: 'Personal Training',
+      totalFee: 4000,
+      amountPaid: 4000,
       startDate: relativeISODate(-28, baseDate),
       expiryDate: relativeISODate(2, baseDate),
       dietPlan: {
@@ -99,7 +104,7 @@ export function createMockMembers(baseDate = new Date()): Member[] {
         lunch: '200g turkey or chicken wrap with greens',
         snack: 'Handful of walnuts and a protein bar',
         dinner: '180g tandoori chicken, cucumber raita, green salad',
-        notes: 'Expiring in 2 days — remind for Monthly/Quarterly renewal.',
+        notes: 'Expiring in 2 days — remind for Personal Training renewal.',
       },
     },
     {
@@ -108,9 +113,10 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 96321 88990',
       email: 'ananya.iyer@example.com',
       address: '29 Malleswaram 8th Cross, Bengaluru',
-      plan: 'Quarterly',
-      totalFee: 4000,
-      amountPaid: 2500,
+      dateOfBirth: '2000-01-30',
+      plan: '3 Months',
+      totalFee: 2500,
+      amountPaid: 1500,
       startDate: relativeISODate(-85, baseDate),
       expiryDate: relativeISODate(5, baseDate),
       dietPlan: {
@@ -118,7 +124,7 @@ export function createMockMembers(baseDate = new Date()): Member[] {
         lunch: '150g grilled fish, 100g rice, stir-fried spinach',
         snack: 'Sprouts chaat with lemon and coriander',
         dinner: '2 besan chillas with grilled paneer cubes',
-        notes: 'Expiring in 5 days with ₹1,500 pending balance.',
+        notes: 'Expiring in 5 days with ₹1,000 pending balance.',
       },
     },
     {
@@ -127,9 +133,10 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 98860 11447',
       email: 'vikram.singh@example.com',
       address: '63 Sadashivanagar, Bengaluru',
-      plan: 'Monthly',
-      totalFee: 1500,
-      amountPaid: 1500,
+      dateOfBirth: '1994-06-05',
+      plan: '1 Month',
+      totalFee: 1000,
+      amountPaid: 1000,
       startDate: relativeISODate(-34, baseDate),
       expiryDate: relativeISODate(-4, baseDate),
       dietPlan: {
@@ -146,9 +153,10 @@ export function createMockMembers(baseDate = new Date()): Member[] {
       phone: '+91 99802 77321',
       email: 'devika.rao@example.com',
       address: '9 Richmond Town, Bengaluru',
-      plan: 'Quarterly',
-      totalFee: 4000,
-      amountPaid: 2000,
+      dateOfBirth: '1998-12-10',
+      plan: '3 Months',
+      totalFee: 2500,
+      amountPaid: 1200,
       startDate: relativeISODate(-108, baseDate),
       expiryDate: relativeISODate(-18, baseDate),
       dietPlan: {
@@ -156,7 +164,7 @@ export function createMockMembers(baseDate = new Date()): Member[] {
         lunch: 'Chickpea quinoa bowl with roasted veggies',
         snack: '1 orange and 10 soaked almonds',
         dinner: '150g paneer tikka and tomato-basil soup',
-        notes: 'Expired 18 days ago; ₹2,000 balance still unpaid.',
+        notes: 'Expired 18 days ago; ₹1,300 balance still unpaid.',
       },
     },
   ];

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { useMembers } from '../../context/MemberContext';
+import { ENV } from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
 import { getPendingAmount } from '../../utils/member';
 
@@ -111,13 +112,15 @@ export default function AdminProfileScreen() {
         </View>
 
         <View style={styles.footerActions}>
-          <Button
-            title="Reset Demo Data"
-            variant="secondary"
-            onPress={handleResetDemo}
-            loading={resetting}
-            fullWidth
-          />
+          {ENV.USE_MOCK_API ? (
+            <Button
+              title="Reset Demo Data"
+              variant="secondary"
+              onPress={handleResetDemo}
+              loading={resetting}
+              fullWidth
+            />
+          ) : null}
           <Button
             title="Logout"
             variant="danger"

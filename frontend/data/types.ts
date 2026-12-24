@@ -1,4 +1,11 @@
-export type MembershipPlan = 'Monthly' | 'Quarterly' | 'Yearly';
+export type MembershipPlan =
+  | '1 Month'
+  | '3 Months'
+  | '6 Months'
+  | '1 Year'
+  | 'Girls Offer'
+  | 'Personal Training'
+  | (string & {});
 
 export interface DietPlan {
   breakfast: string;
@@ -14,6 +21,8 @@ export interface Member {
   phone: string;
   email: string;
   address: string;
+  dateOfBirth?: string; // YYYY-MM-DD
+  planId?: string;
   plan: MembershipPlan;
   totalFee: number;
   amountPaid: number;
@@ -22,6 +31,15 @@ export interface Member {
   dietPlan: DietPlan;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface PlanOption {
+  id: string;
+  name: MembershipPlan;
+  duration: number;
+  durationType: 'day' | 'month' | 'year';
+  price: number;
+  isActive: boolean;
 }
 
 export type UserRole = 'admin';
@@ -68,6 +86,8 @@ export interface CreateMemberDTO {
   phone: string;
   email: string;
   address: string;
+  dateOfBirth?: string;
+  planId?: string;
   plan: MembershipPlan;
   totalFee: number;
   amountPaid: number;

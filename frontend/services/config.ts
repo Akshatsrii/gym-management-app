@@ -1,15 +1,13 @@
 /**
  * Backend Environment & Storage Configuration
  *
- * For the backend developer:
- * 1. Set `USE_MOCK_API = false` when connecting to your live API server.
- * 2. Update `API_BASE_URL` (or set EXPO_PUBLIC_API_URL in .env) to your server URL.
- * 3. See BACKEND_HANDOFF.md for exact endpoint contracts and payloads.
+ * Connected to Gym_backend (Express + PostgreSQL on port 3000, mounted at /api).
+ * Set `USE_MOCK_API = true` to fall back to offline AsyncStorage mock data.
  */
 export const ENV = {
-  USE_MOCK_API: true,
+  USE_MOCK_API: false,
   API_BASE_URL:
-    process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1',
+    process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api',
   REQUEST_TIMEOUT_MS: 15000,
 } as const;
 
@@ -19,4 +17,6 @@ export const STORAGE_KEYS = {
   AUTH_TOKEN: '@gym_auth_token_v1',
   MEMBERS: '@gym_members_v1',
   PAYMENTS: '@gym_payments_v1',
+  DIET_OVERLAYS: '@gym_diet_overlays_v1',
+  ADDRESS_OVERLAYS: '@gym_address_overlays_v1',
 } as const;

@@ -3,7 +3,9 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,9 +13,10 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, EmptyState } from '../../../components';
+import { Badge, Button, Card, EmptyState, Input } from '../../../components';
 import { useMembers } from '../../../context/MemberContext';
-import { MembershipPlan } from '../../../data/types';
+import { getDefaultPlanFee, PLAN_CATALOG } from '../../../data/plans';
+import { MembershipPlan, PaymentMode } from '../../../data/types';
 import { colors, radius, spacing, typography } from '../../../theme';
 import {
   computeExpiryDate,
@@ -22,7 +25,7 @@ import {
   getMembershipStatus,
   toISODate,
 } from '../../../utils/date';
-import { getPendingAmount, PLAN_DEFAULT_FEE } from '../../../utils/member';
+import { getPendingAmount } from '../../../utils/member';
 import {
   buildCompleteSummaryMessage,
   buildDietPlanMessage,
@@ -31,21 +34,35 @@ import {
   sendEmailMessage,
   sendWhatsAppMessage,
 } from '../../../utils/messaging';
+import { sanitizeNumericInput } from '../../../utils/validation';
 
-const PLANS: MembershipPlan[] = ['Monthly', 'Quarterly', 'Yearly'];
+const PLANS: MembershipPlan[] = PLAN_CATALOG.map((p) => p.name);
+const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash'];
 
 export default function MemberDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getMemberById, getPaymentsForMember, renewMember, deleteMember } =
-    useMembers();
+  const {
+    plans,
+    getMemberById,
+    getPaymentsForMember,
+    renewMember,
+    deleteMember,
+  } = useMembers();
+
+  const getPlanFee = (planName: MembershipPlan): number =>
+    plans.find((p) => p.name === planName)?.price ??
+    getDefaultPlanFee(planName);
 
   const member = id ? getMemberById(id) : undefined;
   const paymentHistory = member ? getPaymentsForMember(member.id) : [];
   const [renewVisible, setRenewVisible] = useState(false);
   const [renewPlan, setRenewPlan] = useState<MembershipPlan>(
-    member?.plan ?? 'Monthly'
+    member?.plan ?? '1 Month'
   );
+  const [renewPayInput, setRenewPayInput] = useState('');
+  const [renewPayMode, setRenewPayMode] = useState<PaymentMode>('UPI');
+  const [renewPayError, setRenewPayError] = useState<string | undefined>();
   const [renewing, setRenewing] = useState(false);
 
   if (!member) {
@@ -74,32 +91,59 @@ export default function MemberDetailScreen() {
         : { label: 'Active', variant: 'accent' as const };
 
   const handleOpenRenew = () => {
-    setRenewPlan(member.plan);
+    const defaultPlan = member.plan;
+    setRenewPlan(defaultPlan);
+    setRenewPayInput(String(getPlanFee(defaultPlan)));
+    setRenewPayMode('UPI');
+    setRenewPayError(undefined);
     setRenewVisible(true);
   };
 
+  const handleSelectRenewPlan = (option: MembershipPlan) => {
+    setRenewPlan(option);
+    setRenewPayInput(String(getPlanFee(option)));
+    setRenewPayError(undefined);
+  };
+
   const handleConfirmRenew = async () => {
+    const nextFee = getPlanFee(renewPlan);
+    const parsedPaid =
+      renewPayInput.trim() === '' ? 0 : Number(renewPayInput);
+
+    if (Number.isNaN(parsedPaid) || parsedPaid < 0) {
+      setRenewPayError('Enter a valid amount (0 or more)');
+      return;
+    }
+    if (parsedPaid > nextFee) {
+      setRenewPayError(
+        `Amount cannot exceed plan fee (₹${nextFee.toLocaleString('en-IN')})`
+      );
+      return;
+    }
+
     setRenewing(true);
     try {
       const todayISO = toISODate(new Date());
       const nextStartDate =
         daysLeft > 0 ? member.expiryDate : todayISO;
       const nextExpiryDate = computeExpiryDate(nextStartDate, renewPlan);
-      const nextFee = PLAN_DEFAULT_FEE[renewPlan];
 
       await renewMember(member.id, {
         plan: renewPlan,
         startDate: nextStartDate,
         expiryDate: nextExpiryDate,
         totalFee: nextFee,
-        amountPaid: nextFee,
-        mode: 'UPI',
+        amountPaid: parsedPaid,
+        mode: renewPayMode,
       });
 
       setRenewVisible(false);
+      const remaining = Math.max(0, nextFee - parsedPaid);
       Alert.alert(
         'Membership Renewed',
-        `${member.name}'s ${renewPlan} plan is valid until ${formatDisplayDate(nextExpiryDate)}.`
+        remaining === 0
+          ? `${member.name}'s ${renewPlan} plan is valid until ${formatDisplayDate(nextExpiryDate)} (Paid in full).`
+          : `${member.name}'s ${renewPlan} plan is valid until ${formatDisplayDate(nextExpiryDate)}.\nRemaining due: ₹${remaining.toLocaleString('en-IN')}.`
       );
     } catch (error) {
       Alert.alert(
@@ -237,7 +281,9 @@ export default function MemberDetailScreen() {
           </View>
           <View style={styles.infoRow}>
             <Ionicons name="location-outline" size={16} color={colors.muted} />
-            <Text style={styles.infoText}>{member.address}</Text>
+            <Text style={styles.infoText}>
+              {member.address.trim() || 'No address added'}
+            </Text>
           </View>
         </Card>
 
@@ -524,74 +570,192 @@ export default function MemberDetailScreen() {
         visible={renewVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setRenewVisible(false)}
+        onRequestClose={() => {
+          if (!renewing) setRenewVisible(false);
+        }}
       >
-        <View style={styles.modalBackdrop}>
-          <Card variant="elevated" style={styles.modalCard}>
-            <Text style={typography.heading}>Renew Membership</Text>
-            <Text style={styles.modalSubtext}>
-              Select a plan to renew {member.name} from{' '}
-              {formatDisplayDate(renewBaseDate)}.
-            </Text>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <ScrollView
+            contentContainerStyle={styles.modalScrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Card variant="elevated" style={styles.modalCard}>
+              <Text style={typography.heading}>Renew Membership</Text>
+              <Text style={styles.modalSubtext}>
+                Select a plan to renew {member.name} from{' '}
+                {formatDisplayDate(renewBaseDate)}.
+              </Text>
 
-            <View style={styles.planRow}>
-              {PLANS.map((option) => {
-                const selected = renewPlan === option;
-                return (
-                  <Pressable
-                    key={option}
-                    onPress={() => setRenewPlan(option)}
+              <View style={styles.planGrid}>
+                {PLANS.map((option) => {
+                  const selected = renewPlan === option;
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => handleSelectRenewPlan(option)}
+                      style={[
+                        styles.planChip,
+                        selected && styles.planChipSelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.planText,
+                          selected && styles.planTextSelected,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {option}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.planFee,
+                          selected && styles.planTextSelected,
+                        ]}
+                      >
+                        ₹{getPlanFee(option).toLocaleString('en-IN')}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={styles.presetRow}>
+                <Pressable
+                  onPress={() => {
+                    setRenewPayInput(String(getPlanFee(renewPlan)));
+                    setRenewPayError(undefined);
+                  }}
+                  style={[
+                    styles.presetChip,
+                    (Number(renewPayInput) || 0) === getPlanFee(renewPlan) &&
+                      styles.presetChipSelected,
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.planChip,
-                      selected && styles.planChipSelected,
+                      styles.presetText,
+                      (Number(renewPayInput) || 0) === getPlanFee(renewPlan) &&
+                        styles.presetTextSelected,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.planText,
-                        selected && styles.planTextSelected,
-                      ]}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                    >
-                      {option}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.planFee,
-                        selected && styles.planTextSelected,
-                      ]}
-                    >
-                      ₹{PLAN_DEFAULT_FEE[option].toLocaleString('en-IN')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                    Pay Full
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setRenewPayInput('0');
+                    setRenewPayError(undefined);
+                  }}
+                  style={[
+                    styles.presetChip,
+                    renewPayInput.trim() === '0' && styles.presetChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      renewPayInput.trim() === '0' && styles.presetTextSelected,
+                    ]}
+                  >
+                    Pay Later (₹0)
+                  </Text>
+                </Pressable>
+              </View>
 
-            <View style={styles.previewBox}>
-              <Text style={styles.detailLabel}>New Expiry Date</Text>
-              <Text style={[styles.detailValue, { color: colors.accent }]}>
-                {formatDisplayDate(previewRenewExpiry)}
-              </Text>
-            </View>
+              <Input
+                label="Amount Paying Now (₹)"
+                placeholder="0"
+                value={renewPayInput}
+                onChangeText={(text) => {
+                  setRenewPayInput(sanitizeNumericInput(text));
+                  if (renewPayError) setRenewPayError(undefined);
+                }}
+                keyboardType="numeric"
+                error={renewPayError}
+              />
 
-            <View style={styles.modalActions}>
-              <Button
-                title="Cancel"
-                variant="secondary"
-                onPress={() => setRenewVisible(false)}
-                style={styles.modalBtn}
-              />
-              <Button
-                title="Confirm Renew"
-                onPress={handleConfirmRenew}
-                loading={renewing}
-                style={styles.modalBtn}
-              />
-            </View>
-          </Card>
-        </View>
+              {(Number(renewPayInput) || 0) > 0 ? (
+                <View style={styles.modeRow}>
+                  {PAYMENT_MODES.map((m) => {
+                    const active = renewPayMode === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => setRenewPayMode(m)}
+                        style={[
+                          styles.modeChip,
+                          active && styles.modeChipSelected,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.modeText,
+                            active && styles.modeTextSelected,
+                          ]}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              <View style={styles.previewBox}>
+                <View>
+                  <Text style={styles.detailLabel}>New Expiry Date</Text>
+                  <Text style={[styles.detailValue, { color: colors.accent }]}>
+                    {formatDisplayDate(previewRenewExpiry)}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.detailLabel}>Remaining Due</Text>
+                  <Text
+                    style={[
+                      styles.detailValue,
+                      {
+                        color:
+                          Math.max(
+                            0,
+                            getPlanFee(renewPlan) -
+                              (Number(renewPayInput) || 0)
+                          ) > 0
+                            ? colors.warning
+                            : colors.accent,
+                      },
+                    ]}
+                  >
+                    ₹
+                    {Math.max(
+                      0,
+                      getPlanFee(renewPlan) - (Number(renewPayInput) || 0)
+                    ).toLocaleString('en-IN')}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.modalActions}>
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  disabled={renewing}
+                  onPress={() => setRenewVisible(false)}
+                  style={styles.modalBtn}
+                />
+                <Button
+                  title="Confirm Renew"
+                  onPress={handleConfirmRenew}
+                  loading={renewing}
+                  style={styles.modalBtn}
+                />
+              </View>
+            </Card>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -707,22 +871,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',
     justifyContent: 'center',
+  },
+  modalScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     padding: spacing.lg,
   },
   modalCard: {
-    gap: spacing.lg,
+    gap: spacing.md,
   },
   modalSubtext: {
     ...typography.caption,
     lineHeight: 20,
   },
-  planRow: {
+  planGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   planChip: {
-    flex: 1,
-    paddingVertical: spacing.md,
+    width: '48.5%',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
     backgroundColor: colors.background,
     borderWidth: 1,
@@ -745,6 +915,56 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   planTextSelected: {
+    color: colors.accentText,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  presetChip: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  presetChipSelected: {
+    backgroundColor: colors.accentMuted,
+    borderColor: colors.accent,
+  },
+  presetText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  presetTextSelected: {
+    color: colors.accent,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  modeChip: {
+    flex: 1,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  modeChipSelected: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  modeText: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  modeTextSelected: {
     color: colors.accentText,
   },
   previewBox: {

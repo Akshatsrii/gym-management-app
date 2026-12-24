@@ -67,13 +67,15 @@ class PaymentController {
                 });
             }
 
-            // 6. Calculate remaining amount
-            const remainingAmount = price - paymentAmount;
+            // 6. Calculate remaining amount across previous payments
+            const existingPayments = await PaymentService.getPaymentsByUserId(userId);
+            const alreadyPaid = existingPayments.reduce((sum, p) => sum + Number(p.amountPaid || 0), 0);
+            const remainingAmount = price - (alreadyPaid + paymentAmount);
 
             if (remainingAmount < 0) {
                 return res.status(400).json({
                     success: false,
-                    message: "Payment cannot exceed plan price"
+                    message: "Payment cannot exceed remaining plan due"
                 });
             }
 
@@ -96,6 +98,18 @@ class PaymentController {
         } catch (error) {
             console.error("Payment Error:", error);
 
+            return res.status(500).json({
+                success: false,
+                message: error.message
+            });
+        }
+    }
+
+    async getPayments(req, res) {
+        try {
+            const payments = await PaymentService.getAllPayments();
+            return res.status(200).json({ success: true, data: payments });
+        } catch (error) {
             return res.status(500).json({
                 success: false,
                 message: error.message

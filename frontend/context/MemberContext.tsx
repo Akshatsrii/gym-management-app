@@ -11,6 +11,7 @@ import {
   Member,
   PaymentMode,
   PaymentRecord,
+  PlanOption,
   RecordPaymentDTO,
   RenewMemberDTO,
   UpdateMemberDTO,
@@ -23,6 +24,7 @@ export type RecordPaymentInput = RecordPaymentDTO;
 interface MemberContextValue {
   members: Member[];
   payments: PaymentRecord[];
+  plans: PlanOption[];
   isLoading: boolean;
   refreshData: () => Promise<void>;
   addMember: (
@@ -45,6 +47,7 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
   const [members, setMembers] = useState<Member[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [plans, setPlans] = useState<PlanOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const refreshData = useCallback(async () => {
@@ -53,6 +56,7 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
       const data = await memberService.fetchAll();
       setMembers(data.members);
       setPayments(data.payments);
+      setPlans(data.plans);
     } catch (error) {
       console.warn('Failed to fetch members/payments:', error);
     } finally {
@@ -66,6 +70,7 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
     if (!user) {
       setMembers([]);
       setPayments([]);
+      setPlans([]);
       setIsLoading(false);
       return;
     }
@@ -83,6 +88,8 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
         phone: input.phone,
         email: input.email,
         address: input.address,
+        dateOfBirth: input.dateOfBirth,
+        planId: input.planId,
         plan: input.plan,
         totalFee: input.totalFee,
         amountPaid: input.amountPaid,
@@ -109,6 +116,8 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
       phone: updated.phone,
       email: updated.email,
       address: updated.address,
+      dateOfBirth: updated.dateOfBirth,
+      planId: updated.planId,
       plan: updated.plan,
       totalFee: updated.totalFee,
       amountPaid: updated.amountPaid,
@@ -175,6 +184,7 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
     const data = await memberService.resetMockData();
     setMembers(data.members);
     setPayments(data.payments);
+    setPlans(data.plans);
   }, []);
 
   return (
@@ -182,6 +192,7 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
       value={{
         members,
         payments,
+        plans,
         isLoading,
         refreshData,
         addMember,

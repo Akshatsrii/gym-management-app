@@ -44,8 +44,7 @@ async function readAdminAccountsFromStorage(): Promise<UserAccount[]> {
     return DEMO_ACCOUNTS;
   }
   const parsed = JSON.parse(raw) as UserAccount[];
-  const admins = filterAdminAccounts(Array.isArray(parsed) ? parsed : []);
-  return admins;
+  return filterAdminAccounts(Array.isArray(parsed) ? parsed : []);
 }
 
 /**
@@ -109,41 +108,50 @@ class MockAuthService implements IAuthService {
   }
 }
 
+interface BackendLoginResponse {
+  token: string;
+  admin: {
+    id: string;
+    name: string;
+    email: string;
+    role: 'admin';
+  };
+}
+
 /**
- * REST API implementation (used when ENV.USE_MOCK_API === false).
- * Expected endpoints:
- * - GET  /auth/me     -> { user: AuthSession }
- * - POST /auth/login  -> AuthResponseDTO
- * - POST /auth/logout -> void
+ * REST API implementation connected to Gym_backend.
+ * Uses:
+ * - POST /api/admin/login -> { token, admin: { id, name, email, role } }
+ * - GET  /api/plans       -> verifies stored JWT token on session restore
  */
 class HttpAuthService implements IAuthService {
   async restoreSession(): Promise<AuthSession | null> {
-    const token = await AsyncStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
-    if (!token) return null;
+    const [token, cached] = await Promise.all([
+      AsyncStorage.getItem(STORAGE_KEYS.AUTH_TOKEN),
+      AsyncStorage.getItem(STORAGE_KEYS.SESSION),
+    ]);
+
+    if (!token || !cached) return null;
 
     try {
-      const response = await apiRequest<{ user: AuthSession }>('/auth/me');
-      if (response.user.role !== 'admin') {
-        await this.logout();
-        return null;
-      }
-      await AsyncStorage.setItem(
-        STORAGE_KEYS.SESSION,
-        JSON.stringify(response.user)
-      );
-      return response.user;
+      await apiRequest('/plans');
+      const parsed = JSON.parse(cached) as AuthSession;
+      return parsed.role === 'admin' ? parsed : null;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (
+        error instanceof ApiError &&
+        (error.status === 401 || error.status === 403)
+      ) {
         await this.logout();
         return null;
       }
-      const cached = await AsyncStorage.getItem(STORAGE_KEYS.SESSION);
-      return cached ? (JSON.parse(cached) as AuthSession) : null;
+      const parsed = JSON.parse(cached) as AuthSession;
+      return parsed.role === 'admin' ? parsed : null;
     }
   }
 
   async login(payload: LoginRequestDTO): Promise<AuthResponseDTO> {
-    const response = await apiRequest<AuthResponseDTO>('/auth/login', {
+    const response = await apiRequest<BackendLoginResponse>('/admin/login', {
       method: 'POST',
       body: {
         email: normalizeEmail(payload.email),
@@ -152,25 +160,27 @@ class HttpAuthService implements IAuthService {
       requiresAuth: false,
     });
 
+    const session: AuthSession = {
+      id: String(response.admin.id),
+      name: response.admin.name,
+      email: response.admin.email,
+      phone: '',
+      role: 'admin',
+    };
+
     await Promise.all([
-      AsyncStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(response.user)),
+      AsyncStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session)),
       AsyncStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, response.token),
     ]);
 
-    return response;
+    return { user: session, token: response.token };
   }
 
   async logout(): Promise<void> {
-    try {
-      await apiRequest('/auth/logout', { method: 'POST' });
-    } catch {
-      // Clear local session even if server logout fails
-    } finally {
-      await Promise.all([
-        AsyncStorage.removeItem(STORAGE_KEYS.SESSION),
-        AsyncStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN),
-      ]);
-    }
+    await Promise.all([
+      AsyncStorage.removeItem(STORAGE_KEYS.SESSION),
+      AsyncStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN),
+    ]);
   }
 }
 

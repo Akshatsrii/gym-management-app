@@ -18,6 +18,7 @@ export interface MemberCardProps {
   onPress?: () => void;
   onWhatsApp?: () => void;
   onEmail?: () => void;
+  onPayDue?: () => void;
 }
 
 const STATUS_BADGE: Record<
@@ -41,6 +42,7 @@ export function MemberCard({
   onPress,
   onWhatsApp,
   onEmail,
+  onPayDue,
 }: MemberCardProps) {
   const status = getMembershipStatus(member.expiryDate);
   const daysLeft = getDaysRemaining(member.expiryDate);
@@ -80,24 +82,36 @@ export function MemberCard({
                 {member.phone}
               </Text>
             </View>
-            <View style={styles.subRow}>
-              <Ionicons
-                name="location-outline"
-                size={12}
-                color={colors.muted}
-                style={styles.subIcon}
-              />
-              <Text style={styles.subText} numberOfLines={1}>
-                {member.address}
-              </Text>
-            </View>
+            {member.address.trim() ? (
+              <View style={styles.subRow}>
+                <Ionicons
+                  name="location-outline"
+                  size={12}
+                  color={colors.muted}
+                  style={styles.subIcon}
+                />
+                <Text style={styles.subText} numberOfLines={1}>
+                  {member.address}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
-          <Badge
-            label={badgeConfig.label}
-            variant={badgeConfig.variant}
-            showDot
-          />
+          <View style={styles.badgeColumn}>
+            <Badge
+              label={badgeConfig.label}
+              variant={badgeConfig.variant}
+              showDot
+            />
+            {pending > 0 ? (
+              <Badge
+                label={`Pending ₹${pending.toLocaleString('en-IN')}`}
+                variant="warning"
+              />
+            ) : (
+              <Badge label="Paid ✓" variant="accent" />
+            )}
+          </View>
         </View>
 
         <View style={styles.divider} />
@@ -138,8 +152,26 @@ export function MemberCard({
         </View>
       </Pressable>
 
-      {onWhatsApp || onEmail ? (
+      {onWhatsApp || onEmail || onPress || (onPayDue && pending > 0) ? (
         <View style={styles.quickActions}>
+          {onPayDue && pending > 0 ? (
+            <Pressable
+              onPress={onPayDue}
+              style={({ pressed }) => [
+                styles.quickBtn,
+                styles.payBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons
+                name="wallet-outline"
+                size={15}
+                color={colors.warning}
+              />
+              <Text style={styles.payText}>Pay Due</Text>
+            </Pressable>
+          ) : null}
+
           {onWhatsApp ? (
             <Pressable
               onPress={onWhatsApp}
@@ -230,6 +262,10 @@ const styles = StyleSheet.create({
   nameBlock: {
     flex: 1,
   },
+  badgeColumn: {
+    alignItems: 'flex-end',
+    gap: 5,
+  },
   name: {
     ...typography.subheading,
     fontSize: 16,
@@ -311,6 +347,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.sm + 2,
     gap: 6,
+  },
+  payBtn: {
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  payText: {
+    color: colors.warning,
+    fontSize: 12,
+    fontWeight: '700',
   },
   whatsAppBtn: {
     borderRightWidth: 1,
