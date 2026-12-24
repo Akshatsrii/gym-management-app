@@ -347,37 +347,42 @@ erDiagram
 ## 📁 Project Structure
 
 ```text
-app/
-├── _layout.tsx            # Root providers (AuthProvider, MemberProvider) & auth gate
-├── index.tsx              # Initial redirect loader
-├── auth.tsx               # Admin Login screen
-└── admin/
-    ├── index.tsx          # Admin Dashboard (hero banner, quick actions, member list)
-    ├── profile.tsx        # Admin Profile, summary stats, Reset Demo Data & Logout
-    ├── member-form.tsx    # Add / Edit Member form
-    ├── member/[id].tsx    # Member Details, Renew, Delete, Diet & Subscription sharing
-    ├── payments.tsx       # Payments, Record Payment modal & fee reminder actions
-    ├── diet-plans.tsx     # Admin Diet Plan editor, templates & WhatsApp/Email share
-    └── reminders.tsx      # Expiring / Expired / Due reminders (WhatsApp & Email)
-assets/
-├── gym-logo.jpg           # Custom dark & lime gym emblem logo
-└── gym-hero.jpg           # Moody dark gym interior dashboard banner
-components/                # Button, Input, Card, Badge, EmptyState, MemberCard
-context/                   # AuthContext & MemberContext
-data/                      # Types/DTOs, 8 mock members, demo admin, diet templates
-services/                  # API client + Mock (AsyncStorage) & HTTP backend adapters
-theme/                     # Colors, spacing, border radius, typography
-utils/                     # Date/expiry math, fee helpers, validation, WhatsApp/Email helpers
-BACKEND_HANDOFF.md         # Complete backend developer guide, DB schema & REST contracts
+gym-management-app/
+├── frontend/                  # Expo + React Native + TypeScript mobile app
+│   ├── app/
+│   │   ├── _layout.tsx        # Root providers (AuthProvider, MemberProvider) & auth gate
+│   │   ├── index.tsx          # Initial redirect loader
+│   │   ├── auth.tsx           # Admin Login screen
+│   │   └── admin/
+│   │       ├── index.tsx      # Admin Dashboard (hero banner, quick actions, member list)
+│   │       ├── profile.tsx    # Admin Profile, summary stats, Reset Demo Data & Logout
+│   │       ├── member-form.tsx# Add / Edit Member form
+│   │       ├── member/[id].tsx# Member Details, Renew, Delete, Diet & Subscription sharing
+│   │       ├── payments.tsx   # Payments, Record Payment modal & fee reminder actions
+│   │       ├── diet-plans.tsx # Admin Diet Plan editor, templates & WhatsApp/Email share
+│   │       └── reminders.tsx  # Expiring / Expired / Due reminders (WhatsApp & Email)
+│   ├── assets/                # gym-logo.jpg, gym-hero.jpg & app icons
+│   ├── components/            # Button, Input, Card, Badge, EmptyState, MemberCard
+│   ├── context/               # AuthContext & MemberContext
+│   ├── data/                  # Types/DTOs, 8 mock members, demo admin, diet templates
+│   ├── services/              # API client + Mock (AsyncStorage) & HTTP backend adapters
+│   ├── theme/                 # Colors, spacing, border radius, typography
+│   ├── utils/                 # Date/expiry math, fee helpers, validation, WhatsApp/Email helpers
+│   ├── .env.example           # API URL template for live backend
+│   └── package.json
+├── backend/                   # Reserved folder for the backend API server
+│   └── README.md              # Backend quick-start pointer
+├── BACKEND_HANDOFF.md         # Complete backend developer guide, DB schema & REST contracts
+└── README.md
 ```
 
 ---
 
 ## 🔌 Backend Integration
 
-All auth and data operations flow through `services/authService.ts` and `services/memberService.ts`:
-- By default, `ENV.USE_MOCK_API` in [`services/config.ts`](services/config.ts) is `true` (local AsyncStorage mode).
-- To connect a live REST API, copy [`.env.example`](.env.example) to `.env`, set `EXPO_PUBLIC_API_URL`, flip `USE_MOCK_API = false`, and implement the 11 endpoints documented in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
+All auth and data operations flow through `frontend/services/authService.ts` and `frontend/services/memberService.ts`:
+- By default, `ENV.USE_MOCK_API` in [`frontend/services/config.ts`](frontend/services/config.ts) is `true` (local AsyncStorage mode).
+- To connect a live REST API, copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env`, set `EXPO_PUBLIC_API_URL`, flip `USE_MOCK_API = false`, and build the backend inside [`backend/`](backend/README.md) following [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
 
 ---
 
@@ -389,8 +394,9 @@ All auth and data operations flow through `services/authService.ts` and `service
 
 ### Installation
 
-1. **Install dependencies**
+1. **Enter the frontend directory and install dependencies**
    ```bash
+   cd frontend
    npm install
    ```
 2. **Start the Expo development server**
@@ -401,7 +407,7 @@ All auth and data operations flow through `services/authService.ts` and `service
    - 📱 Scan the QR code in **Expo Go** (Android / iOS), or
    - Press `a` for Android emulator, `i` for iOS simulator, or `w` for web.
 
-### Useful Scripts
+### Useful Scripts (inside `frontend/`)
 
 | Command | Description |
 | --- | --- |

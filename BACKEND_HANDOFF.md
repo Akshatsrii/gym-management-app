@@ -46,7 +46,7 @@ Service Interfaces (services/authService.ts, services/memberService.ts)
 ```
 
 ### Startup & Auth Sequence
-1. [app/_layout.tsx](app/_layout.tsx) wraps the app in `SafeAreaProvider` → `AuthProvider` → `MemberProvider`.
+1. [`frontend/app/_layout.tsx`](frontend/app/_layout.tsx) wraps the app in `SafeAreaProvider` → `AuthProvider` → `MemberProvider`.
 2. `AuthProvider` calls `authService.restoreSession()` on mount:
    - In HTTP mode, it checks `@gym_auth_token_v1` in `AsyncStorage` and calls `GET /auth/me`.
    - If `401 Unauthorized`, the token and cached session are cleared and the user is routed to `/auth`.
@@ -59,15 +59,19 @@ Service Interfaces (services/authService.ts, services/memberService.ts)
 
 ## 3. Complete File-by-File Guide
 
-### Root Configuration Files
+All frontend files live inside `frontend/`. The `backend/` directory at the repository root is reserved for the backend server.
+
+### Root & Frontend Configuration Files
 | File | Purpose |
 | --- | --- |
-| `package.json` | Dependencies (`expo`, `expo-router`, `@react-native-async-storage/async-storage`, `@expo/vector-icons`, `@react-native-community/datetimepicker`, `react-native-safe-area-context`, `react-native-web`) and scripts (`start`, `android`, `ios`, `web`). Entry point is `expo-router/entry`. |
-| `app.json` | Expo config: app name (`Gym`), URL scheme (`gym`), dark UI style (`#121417`), Expo Router plugin, DateTimePicker plugin, and Metro web bundler. |
-| `tsconfig.json` | TypeScript strict config extending `expo/tsconfig.base`. |
-| `index.ts` / `App.tsx` | Default Expo template entry files kept for compatibility; actual routing entry is `expo-router/entry` (`app/_layout.tsx`). |
-| `README.md` | General project overview, Mermaid diagrams, setup, and scripts. |
+| `README.md` | Root monorepo overview, Mermaid diagrams, and setup instructions. |
 | `BACKEND_HANDOFF.md` | This backend & codebase documentation file. |
+| `backend/README.md` | Starter guide for building the backend inside `backend/`. |
+| `frontend/package.json` | Dependencies (`expo`, `expo-router`, `@react-native-async-storage/async-storage`, `@expo/vector-icons`, `@react-native-community/datetimepicker`, `react-native-safe-area-context`, `react-native-web`) and scripts (`start`, `android`, `ios`, `web`). Entry point is `expo-router/entry`. |
+| `frontend/app.json` | Expo config: app name (`Gym`), URL scheme (`gym`), dark UI style (`#121417`), Expo Router plugin, DateTimePicker plugin, and Metro web bundler. |
+| `frontend/tsconfig.json` | TypeScript strict config extending `expo/tsconfig.base`. |
+| `frontend/.env.example` | Environment template for `EXPO_PUBLIC_API_URL`. |
+| `frontend/index.ts` / `frontend/App.tsx` | Default Expo template entry files kept for compatibility; actual routing entry is `expo-router/entry` (`frontend/app/_layout.tsx`). |
 
 ### `app/` — Expo Router Screens
 | File | Route | What It Does & Backend Interaction |
@@ -131,7 +135,7 @@ Service Interfaces (services/authService.ts, services/memberService.ts)
 
 ## 4. TypeScript Data Models & DTOs
 
-All models live in [data/types.ts](data/types.ts):
+All models live in [`frontend/data/types.ts`](frontend/data/types.ts):
 
 ```ts
 export type MembershipPlan = 'Monthly' | 'Quarterly' | 'Yearly';
@@ -539,7 +543,7 @@ Make sure your backend enforces the same rules the frontend already checks:
 
 ## 9. How to Switch from Mock Mode to Live Backend
 
-1. **Update [services/config.ts](services/config.ts):**
+1. **Update [`frontend/services/config.ts`](frontend/services/config.ts):**
    ```ts
    export const ENV = {
      USE_MOCK_API: false,
@@ -548,13 +552,13 @@ Make sure your backend enforces the same rules the frontend already checks:
      REQUEST_TIMEOUT_MS: 15000,
    } as const;
    ```
-2. **Or set `.env` in project root (recommended for different environments):**
+2. **Or copy `frontend/.env.example` to `frontend/.env` (recommended for different environments):**
    ```env
    EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api/v1
    ```
    *(Note: Android Emulator uses `10.0.2.2` to reach `localhost` on your development machine; physical phones on Wi-Fi need your PC's LAN IP or a deployed HTTPS URL.)*
 3. **Enable CORS on your backend** if testing with `npm run web` (`http://localhost:8081`).
-4. **Optional:** Hide or disable the **Reset Demo Data** button in [app/admin/profile.tsx](app/admin/profile.tsx) when `ENV.USE_MOCK_API` is `false` (it throws a `400` in `HttpMemberService`).
+4. **Optional:** Hide or disable the **Reset Demo Data** button in [`frontend/app/admin/profile.tsx`](frontend/app/admin/profile.tsx) when `ENV.USE_MOCK_API` is `false` (it throws a `400` in `HttpMemberService`).
 
 ---
 
