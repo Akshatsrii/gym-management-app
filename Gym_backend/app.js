@@ -1,6 +1,5 @@
 import express from "express";
-import {connectDB} from "./db/connection/db_connection.js";
-connectDB();
+import { connectDB } from "./db/connection/db_connection.js";
 import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import planRoutes from "./routes/PlansRoutes.js";
@@ -17,6 +16,11 @@ app.use("/api", adminRoutes);
 app.use("/api",planRoutes);
 app.use("/api",paymentRoutes);
 
-app.listen(process.env.PORT || 3000, () => {
-    console.log(`Server is running on port ${process.env.PORT || 3000}`);
-});
+const startServer = async () => {
+    await connectDB();
+    app.listen(process.env.PORT || 3000, () => {
+        console.log(`Server is running on port ${process.env.PORT || 3000}`);
+    });
+};
+
+startServer();

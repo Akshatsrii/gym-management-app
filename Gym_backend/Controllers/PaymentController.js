@@ -87,13 +87,6 @@ class PaymentController {
                 paymentMethod: type
             });
 
-            // 8. Update user payment history
-            await UserServices.updateUser(userId, {
-                $push: {
-                    payments: donePayment._id
-                }
-            });
-
             return res.status(201).json({
                 success: true,
                 message: "Payment recorded successfully",

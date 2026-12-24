@@ -7,7 +7,7 @@ class AdminService{
         return admin;
     }
     async getAdminByEmail(email) {
-        const admin = await AdminModel.findOne({ email }).select("+password");
+        const admin = await AdminModel.findOne({ email });
         return admin;
     }
     async updatePassword(adminId, newPassword) {
