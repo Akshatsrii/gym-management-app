@@ -59,14 +59,13 @@ Service Interfaces (services/authService.ts, services/memberService.ts)
 
 ## 3. Complete File-by-File Guide
 
-All frontend files live inside `frontend/`. The `backend/` directory at the repository root is reserved for the backend server.
+All frontend application files live inside `frontend/`.
 
 ### Root & Frontend Configuration Files
 | File | Purpose |
 | --- | --- |
-| `README.md` | Root monorepo overview, Mermaid diagrams, and setup instructions. |
+| `README.md` | Root overview, Mermaid diagrams, and setup instructions. |
 | `BACKEND_HANDOFF.md` | This backend & codebase documentation file. |
-| `backend/README.md` | Starter guide for building the backend inside `backend/`. |
 | `frontend/package.json` | Dependencies (`expo`, `expo-router`, `@react-native-async-storage/async-storage`, `@expo/vector-icons`, `@react-native-community/datetimepicker`, `react-native-safe-area-context`, `react-native-web`) and scripts (`start`, `android`, `ios`, `web`). Entry point is `expo-router/entry`. |
 | `frontend/app.json` | Expo config: app name (`Gym`), URL scheme (`gym`), dark UI style (`#121417`), Expo Router plugin, DateTimePicker plugin, and Metro web bundler. |
 | `frontend/tsconfig.json` | TypeScript strict config extending `expo/tsconfig.base`. |

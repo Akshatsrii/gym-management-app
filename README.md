@@ -370,8 +370,6 @@ gym-management-app/
 │   ├── utils/                 # Date/expiry math, fee helpers, validation, WhatsApp/Email helpers
 │   ├── .env.example           # API URL template for live backend
 │   └── package.json
-├── backend/                   # Reserved folder for the backend API server
-│   └── README.md              # Backend quick-start pointer
 ├── BACKEND_HANDOFF.md         # Complete backend developer guide, DB schema & REST contracts
 └── README.md
 ```
@@ -382,7 +380,7 @@ gym-management-app/
 
 All auth and data operations flow through `frontend/services/authService.ts` and `frontend/services/memberService.ts`:
 - By default, `ENV.USE_MOCK_API` in [`frontend/services/config.ts`](frontend/services/config.ts) is `true` (local AsyncStorage mode).
-- To connect a live REST API, copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env`, set `EXPO_PUBLIC_API_URL`, flip `USE_MOCK_API = false`, and build the backend inside [`backend/`](backend/README.md) following [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
+- To connect a live REST API, copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env`, set `EXPO_PUBLIC_API_URL`, flip `USE_MOCK_API = false`, and implement the 11 endpoints documented in [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md).
 
 ---
 
