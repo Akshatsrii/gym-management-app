@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, EmptyState } from '../../components';
+import { Badge, BrandIcon, Button, Card, EmptyState } from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member } from '../../data/types';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -108,25 +108,17 @@ export default function RemindersScreen() {
           <Button
             title="WhatsApp"
             size="sm"
-            variant="primary"
-            leftIcon={
-              <Ionicons
-                name="logo-whatsapp"
-                size={16}
-                color={colors.accentText}
-              />
-            }
+            variant="secondary"
+            leftIcon={<BrandIcon brand="whatsapp" size={18} />}
             onPress={() => handleWhatsApp(item)}
             style={styles.actionBtn}
           />
 
           <Button
-            title="Email"
+            title="Gmail"
             size="sm"
             variant="secondary"
-            leftIcon={
-              <Ionicons name="mail-outline" size={16} color={colors.text} />
-            }
+            leftIcon={<BrandIcon brand="gmail" size={18} />}
             onPress={() => handleEmail(item)}
             style={styles.actionBtn}
           />

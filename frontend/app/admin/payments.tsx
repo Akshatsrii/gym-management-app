@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Badge,
+  BrandIcon,
   Button,
   Card,
   EmptyState,
@@ -253,11 +254,7 @@ export default function PaymentsScreen() {
               }
               accessibilityLabel="Send WhatsApp Fee Reminder"
             >
-              <Ionicons
-                name="logo-whatsapp"
-                size={18}
-                color={colors.accent}
-              />
+              <BrandIcon brand="whatsapp" size={18} />
             </Pressable>
             <Pressable
               style={styles.remindIconBtn}
@@ -269,9 +266,9 @@ export default function PaymentsScreen() {
                   buildReminderMessage(item)
                 )
               }
-              accessibilityLabel="Send Email Fee Reminder"
+              accessibilityLabel="Send Gmail Fee Reminder"
             >
-              <Ionicons name="mail-outline" size={18} color={colors.text} />
+              <BrandIcon brand="gmail" size={18} />
             </Pressable>
           </View>
         ) : null}

@@ -56,7 +56,8 @@ const FILTER_OPTIONS: { key: StatusFilter; label: string }[] = [
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
-  const { members, recordPayment, getPaymentsForMember } = useMembers();
+  const { members, payments, recordPayment, getPaymentsForMember } =
+    useMembers();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<StatusFilter>('all');
 
@@ -72,9 +73,12 @@ export default function AdminDashboardScreen() {
     let expiring = 0;
     let expired = 0;
     let dueCount = 0;
+    let paidCount = 0;
     let reminderCount = 0;
     let totalCollected = 0;
     let totalPending = 0;
+    let upiCollected = 0;
+    let cashCollected = 0;
 
     for (const member of members) {
       const status = getMembershipStatus(member.expiryDate);
@@ -85,6 +89,8 @@ export default function AdminDashboardScreen() {
       else expired += 1;
 
       if (due > 0) dueCount += 1;
+      else paidCount += 1;
+
       if (status === 'expiring' || status === 'expired' || due > 0) {
         reminderCount += 1;
       }
@@ -93,17 +99,25 @@ export default function AdminDashboardScreen() {
       totalPending += due;
     }
 
+    for (const payment of payments) {
+      if (payment.mode === 'UPI') upiCollected += payment.amount;
+      else cashCollected += payment.amount;
+    }
+
     return {
       total: members.length,
       active,
       expiring,
       expired,
       dueCount,
+      paidCount,
       reminderCount,
       totalCollected,
       totalPending,
+      upiCollected,
+      cashCollected,
     };
-  }, [members]);
+  }, [members, payments]);
 
   const filteredMembers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -195,8 +209,8 @@ export default function AdminDashboardScreen() {
       Alert.alert(
         'Payment Recorded',
         remaining === 0
-          ? `₹${parsed.toLocaleString('en-IN')} collected from ${targetName}. Status is now Paid.`
-          : `₹${parsed.toLocaleString('en-IN')} collected from ${targetName}. Remaining due: ₹${remaining.toLocaleString('en-IN')}.`
+          ? `₹${parsed.toLocaleString('en-IN')} (${payMode}) collected from ${targetName}. Status is now Paid.`
+          : `₹${parsed.toLocaleString('en-IN')} (${payMode}) collected from ${targetName}. Remaining due: ₹${remaining.toLocaleString('en-IN')}.`
       );
     } catch (error) {
       Alert.alert(
@@ -215,6 +229,23 @@ export default function AdminDashboardScreen() {
   const enteredPay = Math.max(0, Number(payAmountText) || 0);
   const remainingAfterPay = Math.max(0, activeDue - enteredPay);
 
+  const filterCountFor = (key: StatusFilter): number => {
+    switch (key) {
+      case 'all':
+        return stats.total;
+      case 'due':
+        return stats.dueCount;
+      case 'paid':
+        return stats.paidCount;
+      case 'active':
+        return stats.active;
+      case 'expiring':
+        return stats.expiring;
+      case 'expired':
+        return stats.expired;
+    }
+  };
+
   const renderMemberItem = ({ item }: { item: Member }) => (
     <MemberCard
       member={item}
@@ -232,219 +263,155 @@ export default function AdminDashboardScreen() {
   );
 
   const listHeader = (
-    <View>
-      {/* Gym Hero Banner */}
+    <View style={styles.headerContent}>
+      {/* Unified Revenue & Membership Card */}
       <ImageBackground
         source={require('../../assets/gym-hero.jpg')}
-        style={styles.heroBanner}
-        imageStyle={styles.heroImage}
+        style={styles.revenueCard}
+        imageStyle={styles.revenueBgImage}
         resizeMode="cover"
       >
-        <View style={styles.heroOverlay}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroTag}>
-              <Text style={styles.heroTagText}>GYM OVERVIEW</Text>
-            </View>
-            <Text style={styles.heroActiveText}>
-              {stats.active} Active / {stats.total} Total
-            </Text>
-          </View>
-
-          <View style={styles.heroMetricsRow}>
-            <View style={styles.heroMetric}>
-              <Text style={styles.heroMetricLabel}>Collected Fees</Text>
-              <Text style={styles.heroCollectedValue}>
+        <View style={styles.revenueOverlay}>
+          <View style={styles.revenueTopRow}>
+            <View style={styles.revenueCol}>
+              <Text style={styles.revenueLabel}>Collected Fees</Text>
+              <Text style={styles.revenueValue}>
                 ₹{stats.totalCollected.toLocaleString('en-IN')}
               </Text>
-            </View>
-            <View style={styles.heroDivider} />
-            <View style={styles.heroMetric}>
-              <Text style={styles.heroMetricLabel}>Pending Dues</Text>
-              <Text style={styles.heroPendingValue}>
-                ₹{stats.totalPending.toLocaleString('en-IN')}
+              <Text style={styles.revenueSplit} numberOfLines={1}>
+                UPI ₹{stats.upiCollected.toLocaleString('en-IN')} · Cash ₹
+                {stats.cashCollected.toLocaleString('en-IN')}
               </Text>
             </View>
+
+            <View style={styles.revenueRight}>
+              <Text style={styles.revenueLabel}>Pending Dues</Text>
+              <Text style={styles.pendingValue}>
+                ₹{stats.totalPending.toLocaleString('en-IN')}
+              </Text>
+              <Text style={styles.pendingCount}>
+                {stats.dueCount} member{stats.dueCount === 1 ? '' : 's'} due
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.healthStrip}>
+            <Pressable
+              style={[
+                styles.healthItem,
+                selectedFilter === 'all' && styles.healthItemActive,
+              ]}
+              onPress={() => setSelectedFilter('all')}
+            >
+              <Text style={styles.healthCount}>{stats.total}</Text>
+              <Text style={styles.healthLabel}>Total</Text>
+            </Pressable>
+
+            <View style={styles.healthDivider} />
+
+            <Pressable
+              style={[
+                styles.healthItem,
+                selectedFilter === 'active' && styles.healthItemActive,
+              ]}
+              onPress={() => setSelectedFilter('active')}
+            >
+              <Text style={[styles.healthCount, { color: colors.accent }]}>
+                {stats.active}
+              </Text>
+              <Text style={styles.healthLabel}>Active</Text>
+            </Pressable>
+
+            <View style={styles.healthDivider} />
+
+            <Pressable
+              style={[
+                styles.healthItem,
+                selectedFilter === 'expiring' && styles.healthItemActive,
+              ]}
+              onPress={() => setSelectedFilter('expiring')}
+            >
+              <Text style={[styles.healthCount, { color: colors.warning }]}>
+                {stats.expiring}
+              </Text>
+              <Text style={styles.healthLabel}>Expiring</Text>
+            </Pressable>
+
+            <View style={styles.healthDivider} />
+
+            <Pressable
+              style={[
+                styles.healthItem,
+                selectedFilter === 'expired' && styles.healthItemActive,
+              ]}
+              onPress={() => setSelectedFilter('expired')}
+            >
+              <Text style={[styles.healthCount, { color: colors.danger }]}>
+                {stats.expired}
+              </Text>
+              <Text style={styles.healthLabel}>Expired</Text>
+            </Pressable>
           </View>
         </View>
       </ImageBackground>
 
-      {/* Easy Labeled Quick Actions (2x2 Grid) */}
-      <Text style={styles.sectionHeading}>Quick Actions</Text>
-      <View style={styles.actionsGrid}>
+      {/* Compact Quick Menu Strip */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.quickStrip}
+      >
         <Pressable
           style={({ pressed }) => [
-            styles.actionTile,
+            styles.quickBtnPrimary,
             pressed && styles.pressed,
           ]}
           onPress={() => router.push('/admin/member-form')}
         >
-          <View style={[styles.actionIconBox, styles.accentIconBox]}>
-            <Ionicons
-              name="person-add-outline"
-              size={20}
-              color={colors.accent}
-            />
-          </View>
-          <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle} numberOfLines={1}>
-              Add Member
-            </Text>
-            <Text style={styles.actionSub} numberOfLines={1}>
-              New registration
-            </Text>
-          </View>
+          <Ionicons name="person-add" size={15} color={colors.accentText} />
+          <Text style={styles.quickBtnPrimaryText}>Add Member</Text>
         </Pressable>
 
         <Pressable
-          style={({ pressed }) => [
-            styles.actionTile,
-            pressed && styles.pressed,
-          ]}
+          style={({ pressed }) => [styles.quickBtn, pressed && styles.pressed]}
           onPress={() => router.push('/admin/payments')}
         >
-          <View style={[styles.actionIconBox, styles.warningIconBox]}>
-            <Ionicons name="wallet-outline" size={20} color={colors.warning} />
-          </View>
-          <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle} numberOfLines={1}>
-              Collect Fees
-            </Text>
-            <Text style={styles.actionSub} numberOfLines={1}>
-              {stats.dueCount} pending due
-            </Text>
-          </View>
+          <Ionicons name="wallet-outline" size={15} color={colors.warning} />
+          <Text style={styles.quickBtnText}>
+            Payments ({stats.dueCount})
+          </Text>
         </Pressable>
 
         <Pressable
-          style={({ pressed }) => [
-            styles.actionTile,
-            pressed && styles.pressed,
-          ]}
+          style={({ pressed }) => [styles.quickBtn, pressed && styles.pressed]}
           onPress={() => router.push('/admin/diet-plans')}
         >
-          <View style={[styles.actionIconBox, styles.accentIconBox]}>
-            <Ionicons
-              name="restaurant-outline"
-              size={20}
-              color={colors.accent}
-            />
-          </View>
-          <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle} numberOfLines={1}>
-              Diet Plans
-            </Text>
-            <Text style={styles.actionSub} numberOfLines={1}>
-              Create & share
-            </Text>
-          </View>
+          <Ionicons
+            name="restaurant-outline"
+            size={15}
+            color={colors.accent}
+          />
+          <Text style={styles.quickBtnText}>Diet Plans</Text>
         </Pressable>
 
         <Pressable
-          style={({ pressed }) => [
-            styles.actionTile,
-            pressed && styles.pressed,
-          ]}
+          style={({ pressed }) => [styles.quickBtn, pressed && styles.pressed]}
           onPress={() => router.push('/admin/reminders')}
         >
-          <View style={[styles.actionIconBox, styles.dangerIconBox]}>
-            <Ionicons
-              name="notifications-outline"
-              size={20}
-              color={colors.danger}
-            />
-          </View>
-          <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle} numberOfLines={1}>
-              Reminders
-            </Text>
-            <Text style={styles.actionSub} numberOfLines={1}>
-              {stats.reminderCount} WhatsApp/Mail
-            </Text>
-          </View>
-        </Pressable>
-      </View>
-
-      {/* Status Counts */}
-      <Text style={styles.sectionHeading}>Members ({stats.total})</Text>
-      <View style={styles.statsRow}>
-        <Pressable
-          style={[
-            styles.statCard,
-            selectedFilter === 'all' && styles.statCardSelected,
-          ]}
-          onPress={() => setSelectedFilter('all')}
-        >
-          <Text style={styles.statValue}>{stats.total}</Text>
-          <Text
-            style={styles.statLabel}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            Total
+          <Ionicons
+            name="notifications-outline"
+            size={15}
+            color={colors.danger}
+          />
+          <Text style={styles.quickBtnText}>
+            Reminders ({stats.reminderCount})
           </Text>
         </Pressable>
+      </ScrollView>
 
-        <Pressable
-          style={[
-            styles.statCard,
-            selectedFilter === 'active' && styles.statCardSelected,
-          ]}
-          onPress={() => setSelectedFilter('active')}
-        >
-          <Text style={[styles.statValue, { color: colors.accent }]}>
-            {stats.active}
-          </Text>
-          <Text
-            style={styles.statLabel}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            Active
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.statCard,
-            selectedFilter === 'expiring' && styles.statCardSelected,
-          ]}
-          onPress={() => setSelectedFilter('expiring')}
-        >
-          <Text style={[styles.statValue, { color: colors.warning }]}>
-            {stats.expiring}
-          </Text>
-          <Text
-            style={styles.statLabel}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            Expiring
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.statCard,
-            selectedFilter === 'expired' && styles.statCardSelected,
-          ]}
-          onPress={() => setSelectedFilter('expired')}
-        >
-          <Text style={[styles.statValue, { color: colors.danger }]}>
-            {stats.expired}
-          </Text>
-          <Text
-            style={styles.statLabel}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            Expired
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Search Input */}
+      {/* Search & Filter Row */}
       <Input
-        placeholder="Search member by name or phone..."
+        placeholder="Search by member name or phone..."
         value={searchQuery}
         onChangeText={setSearchQuery}
         containerStyle={styles.searchContainer}
@@ -460,38 +427,36 @@ export default function AdminDashboardScreen() {
         }
       />
 
-      {/* Filter Chips */}
-      <View style={styles.chipsWrapper}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsRow}
-        >
-          {FILTER_OPTIONS.map((option) => {
-            const active = selectedFilter === option.key;
-            return (
-              <Pressable
-                key={option.key}
-                onPress={() => setSelectedFilter(option.key)}
-                style={[styles.chip, active && styles.chipActive]}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsRow}
+      >
+        {FILTER_OPTIONS.map((option) => {
+          const active = selectedFilter === option.key;
+          const count = filterCountFor(option.key);
+          return (
+            <Pressable
+              key={option.key}
+              onPress={() => setSelectedFilter(option.key)}
+              style={[styles.chip, active && styles.chipActive]}
+            >
+              <Text
+                style={[styles.chipText, active && styles.chipTextActive]}
               >
-                <Text
-                  style={[styles.chipText, active && styles.chipTextActive]}
-                >
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+                {option.label} ({count})
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <View style={styles.container}>
-        {/* Pinned Brand Top Bar */}
+        {/* Minimal Brand Header */}
         <View style={styles.topBar}>
           <View style={styles.brandRow}>
             <Image
@@ -501,29 +466,46 @@ export default function AdminDashboardScreen() {
             />
             <View style={styles.titleBlock}>
               <Text style={styles.title} numberOfLines={1}>
-                LEAN &amp; FIT GYM
+                Lean & Fit Gym
               </Text>
               <Text style={styles.subtitle} numberOfLines={1}>
-                Gym Admin Console
+                Owner Console
               </Text>
             </View>
           </View>
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.profilePill,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => router.push('/admin/profile')}
-            accessibilityLabel="Admin Profile"
-          >
-            <Ionicons
-              name="person-circle-outline"
-              size={20}
-              color={colors.accent}
-            />
-            <Text style={styles.profileText}>Profile</Text>
-          </Pressable>
+          <View style={styles.topActions}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.iconActionBtn,
+                pressed && styles.pressed,
+              ]}
+              onPress={() => router.push('/admin/reminders')}
+              accessibilityLabel="Reminders"
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={19}
+                color={colors.text}
+              />
+              {stats.reminderCount > 0 ? <View style={styles.alertDot} /> : null}
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.profilePill,
+                pressed && styles.pressed,
+              ]}
+              onPress={() => router.push('/admin/profile')}
+              accessibilityLabel="Admin Profile"
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={20}
+                color={colors.accent}
+              />
+            </Pressable>
+          </View>
         </View>
 
         {/* Scrollable Dashboard + Member List */}
@@ -745,13 +727,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   pressed: {
-    opacity: 0.84,
+    opacity: 0.82,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs + 2,
     paddingBottom: spacing.md,
   },
   brandRow: {
@@ -762,192 +744,194 @@ const styles = StyleSheet.create({
     gap: spacing.sm + 2,
   },
   topLogo: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
+    width: 36,
+    height: 36,
+    borderRadius: radius.md - 2,
     borderWidth: 1,
-    borderColor: colors.accent,
+    borderColor: 'rgba(198, 244, 50, 0.35)',
   },
   titleBlock: {
     flex: 1,
   },
   title: {
-    ...typography.heading,
-    fontSize: 19,
-    letterSpacing: 1,
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   subtitle: {
-    ...typography.small,
-    color: colors.accent,
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '500',
   },
-  profilePill: {
+  topActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.sm,
+  },
+  iconActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.full,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertDot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.danger,
+  },
+  profilePill: {
+    width: 38,
+    height: 38,
     borderRadius: radius.full,
-    paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  profileText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '700',
+  headerContent: {
+    gap: spacing.md,
+    marginBottom: spacing.md,
   },
-  heroBanner: {
+  revenueCard: {
     borderRadius: radius.lg,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: spacing.lg,
   },
-  heroImage: {
+  revenueBgImage: {
     borderRadius: radius.lg,
+    opacity: 0.28,
   },
-  heroOverlay: {
-    backgroundColor: 'rgba(18, 20, 23, 0.72)',
+  revenueOverlay: {
+    backgroundColor: 'rgba(20, 23, 28, 0.88)',
     padding: spacing.lg,
+    gap: spacing.md + 2,
+  },
+  revenueTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
     gap: spacing.md,
   },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
+  revenueCol: {
+    flex: 1.2,
   },
-  heroTag: {
-    backgroundColor: colors.accentMuted,
-    borderRadius: radius.full,
-    paddingVertical: 3,
-    paddingHorizontal: spacing.sm + 2,
+  revenueRight: {
+    flex: 0.9,
+    alignItems: 'flex-end',
   },
-  heroTagText: {
-    color: colors.accent,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  heroActiveText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  heroMetricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  heroMetric: {
-    flex: 1,
-  },
-  heroDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.md,
-  },
-  heroMetricLabel: {
+  revenueLabel: {
     color: colors.muted,
     fontSize: 12,
     fontWeight: '600',
-    marginBottom: 2,
   },
-  heroCollectedValue: {
+  revenueValue: {
     color: colors.accent,
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '800',
-  },
-  heroPendingValue: {
-    color: colors.warning,
-    fontSize: 22,
-    fontWeight: '800',
-  },
-  sectionHeading: {
-    ...typography.subheading,
-    fontSize: 15,
-    marginBottom: spacing.sm,
-  },
-  actionsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  actionTile: {
-    width: '48.6%',
-    flexGrow: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm + 2,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  actionIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accentIconBox: {
-    backgroundColor: colors.accentMuted,
-  },
-  warningIconBox: {
-    backgroundColor: colors.warningMuted,
-  },
-  dangerIconBox: {
-    backgroundColor: colors.dangerMuted,
-  },
-  actionTextCol: {
-    flex: 1,
-  },
-  actionTitle: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  actionSub: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-  },
-  statCardSelected: {
-    borderColor: colors.accent,
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  statLabel: {
-    ...typography.small,
+    fontVariant: ['tabular-nums'],
     marginTop: 2,
   },
-  searchContainer: {
-    marginBottom: spacing.sm,
+  revenueSplit: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: '600',
+    opacity: 0.85,
+    marginTop: 2,
   },
-  chipsWrapper: {
-    marginBottom: spacing.md,
+  pendingValue: {
+    color: colors.warning,
+    fontSize: 20,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
+  },
+  pendingCount: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  healthStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(18, 20, 23, 0.72)',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.xs + 2,
+  },
+  healthItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+  },
+  healthItemActive: {
+    backgroundColor: 'rgba(198, 244, 50, 0.08)',
+  },
+  healthDivider: {
+    width: 1,
+    height: 22,
+    backgroundColor: colors.border,
+  },
+  healthCount: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  healthLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  quickStrip: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  quickBtnPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: spacing.sm + 1,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.accent,
+  },
+  quickBtnPrimaryText: {
+    color: colors.accentText,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  quickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: spacing.sm + 1,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  quickBtnText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  searchContainer: {
+    marginBottom: 0,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -955,7 +939,7 @@ const styles = StyleSheet.create({
   },
   chip: {
     paddingVertical: spacing.xs + 3,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radius.full,
     backgroundColor: colors.card,
     borderWidth: 1,
@@ -967,7 +951,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   chipTextActive: {
@@ -1063,37 +1047,6 @@ const styles = StyleSheet.create({
   },
   presetTextActive: {
     color: colors.accent,
-  },
-  modeHeading: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: spacing.xs + 2,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  modeChip: {
-    flex: 1,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  modeChipSelected: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  modeText: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  modeTextSelected: {
-    color: colors.accentText,
   },
   remainingRow: {
     flexDirection: 'row',

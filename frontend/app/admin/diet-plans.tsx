@@ -14,7 +14,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, EmptyState, Input } from '../../components';
+import {
+  Badge,
+  BrandIcon,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+} from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { DIET_TEMPLATES, DietTemplate } from '../../data/dietTemplates';
 import { DietPlan, Member } from '../../data/types';
@@ -281,27 +288,15 @@ export default function AdminDietPlansScreen() {
                   title="WhatsApp"
                   size="sm"
                   variant="secondary"
-                  leftIcon={
-                    <Ionicons
-                      name="logo-whatsapp"
-                      size={16}
-                      color={colors.accent}
-                    />
-                  }
+                  leftIcon={<BrandIcon brand="whatsapp" size={18} />}
                   onPress={handleShareDietWhatsApp}
                   style={styles.shareBtn}
                 />
                 <Button
-                  title="Email"
+                  title="Gmail"
                   size="sm"
                   variant="secondary"
-                  leftIcon={
-                    <Ionicons
-                      name="mail-outline"
-                      size={16}
-                      color={colors.text}
-                    />
-                  }
+                  leftIcon={<BrandIcon brand="gmail" size={18} />}
                   onPress={handleShareDietEmail}
                   style={styles.shareBtn}
                 />

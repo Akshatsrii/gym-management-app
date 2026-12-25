@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Badge,
+  BrandIcon,
   Button,
   Card,
   EmptyState,
@@ -50,7 +51,10 @@ const PLANS: MembershipPlan[] = PLAN_CATALOG.map((p) => p.name);
 
 export default function MemberDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, newlyAdded } = useLocalSearchParams<{
+    id: string;
+    newlyAdded?: string;
+  }>();
   const {
     plans,
     getMemberById,
@@ -223,7 +227,21 @@ export default function MemberDetailScreen() {
 
   const handleShareDietWhatsApp = () => {
     if (!dietAssigned) {
-      Alert.alert('No Diet Plan', 'Assign a diet plan to this member first.');
+      Alert.alert(
+        'No Diet Plan Yet',
+        `Assign a diet plan to ${member.name} first before sending it on WhatsApp.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Assign Diet Plan',
+            onPress: () =>
+              router.push({
+                pathname: '/admin/diet-plans',
+                params: { memberId: member.id },
+              }),
+          },
+        ]
+      );
       return;
     }
     return sendWhatsAppMessage(
@@ -235,7 +253,21 @@ export default function MemberDetailScreen() {
 
   const handleShareDietEmail = () => {
     if (!dietAssigned) {
-      Alert.alert('No Diet Plan', 'Assign a diet plan to this member first.');
+      Alert.alert(
+        'No Diet Plan Yet',
+        `Assign a diet plan to ${member.name} first before sending it on Gmail.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Assign Diet Plan',
+            onPress: () =>
+              router.push({
+                pathname: '/admin/diet-plans',
+                params: { memberId: member.id },
+              }),
+          },
+        ]
+      );
       return;
     }
     return sendEmailMessage(
@@ -268,6 +300,20 @@ export default function MemberDetailScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {newlyAdded === '1' ? (
+          <View style={styles.newlyAddedBanner}>
+            <Ionicons
+              name="checkmark-circle"
+              size={20}
+              color={colors.accent}
+            />
+            <Text style={styles.newlyAddedText}>
+              Member &amp; payment saved! You can assign or send their Diet Plan on
+              WhatsApp &amp; Gmail below.
+            </Text>
+          </View>
+        ) : null}
+
         {/* Profile Header */}
         <Card style={styles.card}>
           <View style={styles.headerRow}>
@@ -387,24 +433,16 @@ export default function MemberDetailScreen() {
             <Button
               title="WhatsApp"
               size="sm"
-              variant="primary"
-              leftIcon={
-                <Ionicons
-                  name="logo-whatsapp"
-                  size={16}
-                  color={colors.accentText}
-                />
-              }
+              variant="secondary"
+              leftIcon={<BrandIcon brand="whatsapp" size={18} />}
               onPress={handleShareSubscriptionWhatsApp}
               style={styles.shareBtn}
             />
             <Button
-              title="Email"
+              title="Gmail"
               size="sm"
               variant="secondary"
-              leftIcon={
-                <Ionicons name="mail-outline" size={16} color={colors.text} />
-              }
+              leftIcon={<BrandIcon brand="gmail" size={18} />}
               onPress={handleShareSubscriptionEmail}
               style={styles.shareBtn}
             />
@@ -465,7 +503,7 @@ export default function MemberDetailScreen() {
           <Button
             title={dietAssigned ? 'Edit Diet Plan' : 'Assign Diet Plan'}
             size="sm"
-            variant="secondary"
+            variant="primary"
             onPress={() =>
               router.push({
                 pathname: '/admin/diet-plans',
@@ -475,42 +513,26 @@ export default function MemberDetailScreen() {
             fullWidth
           />
 
-          {dietAssigned ? (
-            <>
-              <View style={styles.shareDivider} />
-              <Text style={styles.shareLabel}>Share Diet Plan</Text>
-              <View style={styles.shareRow}>
-                <Button
-                  title="WhatsApp"
-                  size="sm"
-                  variant="primary"
-                  leftIcon={
-                    <Ionicons
-                      name="logo-whatsapp"
-                      size={16}
-                      color={colors.accentText}
-                    />
-                  }
-                  onPress={handleShareDietWhatsApp}
-                  style={styles.shareBtn}
-                />
-                <Button
-                  title="Email"
-                  size="sm"
-                  variant="secondary"
-                  leftIcon={
-                    <Ionicons
-                      name="mail-outline"
-                      size={16}
-                      color={colors.text}
-                    />
-                  }
-                  onPress={handleShareDietEmail}
-                  style={styles.shareBtn}
-                />
-              </View>
-            </>
-          ) : null}
+          <View style={styles.shareDivider} />
+          <Text style={styles.shareLabel}>Send Diet Plan via</Text>
+          <View style={styles.shareRow}>
+            <Button
+              title="WhatsApp"
+              size="sm"
+              variant="secondary"
+              leftIcon={<BrandIcon brand="whatsapp" size={18} />}
+              onPress={handleShareDietWhatsApp}
+              style={styles.shareBtn}
+            />
+            <Button
+              title="Gmail"
+              size="sm"
+              variant="secondary"
+              leftIcon={<BrandIcon brand="gmail" size={18} />}
+              onPress={handleShareDietEmail}
+              style={styles.shareBtn}
+            />
+          </View>
         </Card>
 
         {/* Payment History */}
@@ -548,24 +570,16 @@ export default function MemberDetailScreen() {
             <Button
               title="WhatsApp All"
               size="sm"
-              variant="primary"
-              leftIcon={
-                <Ionicons
-                  name="logo-whatsapp"
-                  size={16}
-                  color={colors.accentText}
-                />
-              }
+              variant="secondary"
+              leftIcon={<BrandIcon brand="whatsapp" size={18} />}
               onPress={handleShareCompleteWhatsApp}
               style={styles.shareBtn}
             />
             <Button
-              title="Email All"
+              title="Gmail All"
               size="sm"
               variant="secondary"
-              leftIcon={
-                <Ionicons name="mail-outline" size={16} color={colors.text} />
-              }
+              leftIcon={<BrandIcon brand="gmail" size={18} />}
               onPress={handleShareCompleteEmail}
               style={styles.shareBtn}
             />
@@ -809,6 +823,23 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
     paddingBottom: spacing.xxxl,
+  },
+  newlyAddedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.accentMuted,
+    borderWidth: 1,
+    borderColor: 'rgba(198, 244, 50, 0.38)',
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  newlyAddedText: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   card: {
     gap: spacing.md,

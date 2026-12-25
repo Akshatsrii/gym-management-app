@@ -16,5 +16,8 @@ export type { EmptyStateProps } from './EmptyState';
 export { MemberCard } from './MemberCard';
 export type { MemberCardProps } from './MemberCard';
 
+export { BrandIcon } from './BrandIcon';
+export type { BrandIconProps, BrandType } from './BrandIcon';
+
 export { PaymentModeSelector } from './PaymentModeSelector';
 export type { PaymentModeSelectorProps } from './PaymentModeSelector';

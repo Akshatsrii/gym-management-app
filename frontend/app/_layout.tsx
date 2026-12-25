@@ -53,7 +53,11 @@ function RootNavigator() {
       <Stack.Screen name="auth" options={{ headerShown: false }} />
       <Stack.Screen name="admin/index" options={{ headerShown: false }} />
       <Stack.Screen name="admin/profile" options={{ title: 'Admin Profile' }} />
-      <Stack.Screen name="admin/member-form" options={{ title: 'Add Member' }} />
+      <Stack.Screen name="admin/member-form" options={{ title: 'Member Details' }} />
+      <Stack.Screen
+        name="admin/member-subscription"
+        options={{ title: 'Subscription & Payment' }}
+      />
       <Stack.Screen name="admin/member/[id]" options={{ title: 'Member Details' }} />
       <Stack.Screen name="admin/payments" options={{ title: 'Payments' }} />
       <Stack.Screen name="admin/diet-plans" options={{ title: 'Diet Plans' }} />

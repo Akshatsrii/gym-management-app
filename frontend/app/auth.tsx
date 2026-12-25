@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, Input } from '../components';
+import { Button, Card, Input } from '../components';
 import { useAuth } from '../context/AuthContext';
 import { colors, radius, spacing, typography } from '../theme';
 import { validateEmail } from '../utils/validation';
@@ -79,17 +79,17 @@ export default function AuthScreen() {
               style={styles.logoImage}
               resizeMode="cover"
             />
-            <Text style={styles.brandTitle}>LEAN &amp; FIT GYM</Text>
+            <Text style={styles.brandTitle}>Lean &amp; Fit Gym</Text>
             <Text style={styles.brandSubtitle}>
-              Admin &amp; Member Management Console
+              Admin Management Console
             </Text>
           </View>
 
           {/* Admin Login Card */}
           <Card style={styles.card}>
             <View style={styles.cardHeader}>
-              <Text style={typography.heading}>Admin Sign In</Text>
-              <Badge label="Admin Only" variant="accent" showDot />
+              <Text style={typography.heading}>Welcome Back</Text>
+              <Text style={styles.cardSub}>Sign in to manage members &amp; fees</Text>
             </View>
 
             <Input
@@ -186,21 +186,21 @@ const styles = StyleSheet.create({
   },
   brandTitle: {
     ...typography.title,
-    letterSpacing: 2,
+    letterSpacing: -0.4,
   },
   brandSubtitle: {
     ...typography.caption,
-    marginTop: spacing.xs,
+    marginTop: 2,
   },
   card: {
     padding: spacing.lg,
   },
   cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: spacing.xl,
-    gap: spacing.sm,
+    gap: 4,
+  },
+  cardSub: {
+    ...typography.caption,
   },
   submitBtn: {
     marginTop: spacing.xs,
