@@ -17,13 +17,23 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, EmptyState, Input } from '../../components';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PaymentModeSelector,
+} from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member, PaymentMode } from '../../data/types';
 import { ApiError } from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatDisplayDate, parseISODate, toISODate } from '../../utils/date';
-import { getPendingAmount } from '../../utils/member';
+import {
+  getMemberPaymentBreakdown,
+  getPendingAmount,
+} from '../../utils/member';
 import {
   buildReminderMessage,
   sendEmailMessage,
@@ -39,10 +49,9 @@ const FILTERS: { key: PaymentFilter; label: string }[] = [
   { key: 'due', label: 'Due' },
 ];
 
-const PAYMENT_MODES: PaymentMode[] = ['Cash', 'UPI'];
-
 export default function PaymentsScreen() {
-  const { members, recordPayment } = useMembers();
+  const { members, payments, recordPayment, getPaymentsForMember } =
+    useMembers();
   const [filter, setFilter] = useState<PaymentFilter>('all');
 
   // Record payment modal state
@@ -57,12 +66,18 @@ export default function PaymentsScreen() {
   const totals = useMemo(() => {
     let collected = 0;
     let pending = 0;
+    let upiTotal = 0;
+    let cashTotal = 0;
     for (const m of members) {
       collected += m.amountPaid;
       pending += getPendingAmount(m);
     }
-    return { collected, pending };
-  }, [members]);
+    for (const p of payments) {
+      if (p.mode === 'UPI') upiTotal += p.amount;
+      else cashTotal += p.amount;
+    }
+    return { collected, pending, upiTotal, cashTotal };
+  }, [members, payments]);
 
   const filteredMembers = useMemo(() => {
     if (filter === 'paid') {
@@ -147,6 +162,10 @@ export default function PaymentsScreen() {
   const renderRow = ({ item }: { item: Member }) => {
     const due = getPendingAmount(item);
     const isPaid = due === 0;
+    const { upiPaid, cashPaid } = getMemberPaymentBreakdown(
+      item.id,
+      getPaymentsForMember(item.id)
+    );
 
     return (
       <Card style={styles.rowCard}>
@@ -189,6 +208,31 @@ export default function PaymentsScreen() {
             </Text>
           </View>
         </View>
+
+        {upiPaid > 0 || cashPaid > 0 ? (
+          <View style={styles.modeTagRow}>
+            {upiPaid > 0 ? (
+              <View style={[styles.modeTagPill, styles.upiTagPill]}>
+                <Ionicons
+                  name="qr-code-outline"
+                  size={12}
+                  color={colors.accent}
+                />
+                <Text style={styles.upiTagText}>
+                  UPI: ₹{upiPaid.toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+            {cashPaid > 0 ? (
+              <View style={[styles.modeTagPill, styles.cashTagPill]}>
+                <Ionicons name="cash-outline" size={12} color={colors.text} />
+                <Text style={styles.cashTagText}>
+                  Cash: ₹{cashPaid.toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {!isPaid ? (
           <View style={styles.rowActions}>
@@ -247,6 +291,10 @@ export default function PaymentsScreen() {
             <Text style={styles.totalLabel}>Total Collected</Text>
             <Text style={[styles.totalValue, { color: colors.accent }]}>
               ₹{totals.collected.toLocaleString('en-IN')}
+            </Text>
+            <Text style={styles.totalSplitSub} numberOfLines={1}>
+              UPI ₹{totals.upiTotal.toLocaleString('en-IN')} · Cash ₹
+              {totals.cashTotal.toLocaleString('en-IN')}
             </Text>
           </Card>
 
@@ -329,8 +377,53 @@ export default function PaymentsScreen() {
                 {selectedDue.toLocaleString('en-IN')}
               </Text>
 
+              <View style={styles.presetRow}>
+                <Pressable
+                  onPress={() => {
+                    setAmountText(String(selectedDue));
+                    setAmountError(undefined);
+                  }}
+                  style={[
+                    styles.presetChip,
+                    (Number(amountText) || 0) === selectedDue &&
+                      styles.presetChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      (Number(amountText) || 0) === selectedDue &&
+                        styles.presetTextActive,
+                    ]}
+                  >
+                    Pay Full Due (₹{selectedDue.toLocaleString('en-IN')})
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setAmountText('');
+                    setAmountError(undefined);
+                  }}
+                  style={[
+                    styles.presetChip,
+                    (Number(amountText) || 0) !== selectedDue &&
+                      styles.presetChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      (Number(amountText) || 0) !== selectedDue &&
+                        styles.presetTextActive,
+                    ]}
+                  >
+                    Manual Amount
+                  </Text>
+                </Pressable>
+              </View>
+
               <Input
-                label="Amount (₹)"
+                label="Amount Paying Now (₹)"
                 placeholder="Enter amount"
                 value={amountText}
                 onChangeText={(t) => {
@@ -341,32 +434,34 @@ export default function PaymentsScreen() {
                 error={amountError}
               />
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Payment Mode</Text>
-                <View style={styles.modeRow}>
-                  {PAYMENT_MODES.map((m) => {
-                    const selected = mode === m;
-                    return (
-                      <Pressable
-                        key={m}
-                        onPress={() => setMode(m)}
-                        style={[
-                          styles.modeChip,
-                          selected && styles.modeChipActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.modeText,
-                            selected && styles.modeTextActive,
-                          ]}
-                        >
-                          {m}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+              <PaymentModeSelector
+                value={mode}
+                onChange={setMode}
+                label="Paid Via (UPI Online / Cash)"
+              />
+
+              <View style={styles.remainingBox}>
+                <Text style={styles.amountLabel}>Remaining After Payment</Text>
+                <Text
+                  style={[
+                    styles.amountValue,
+                    {
+                      color:
+                        Math.max(
+                          0,
+                          selectedDue - (Number(amountText) || 0)
+                        ) === 0
+                          ? colors.accent
+                          : colors.warning,
+                    },
+                  ]}
+                >
+                  ₹
+                  {Math.max(
+                    0,
+                    selectedDue - (Number(amountText) || 0)
+                  ).toLocaleString('en-IN')}
+                </Text>
               </View>
 
               <View style={styles.fieldGroup}>
@@ -474,6 +569,10 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
+  totalSplitSub: {
+    ...typography.small,
+    color: colors.muted,
+  },
   filterRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -544,6 +643,74 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 14,
     fontWeight: '700',
+  },
+  modeTagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+  },
+  modeTagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 3,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+  },
+  upiTagPill: {
+    backgroundColor: colors.accentMuted,
+    borderColor: 'rgba(198, 244, 50, 0.35)',
+  },
+  upiTagText: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  cashTagPill: {
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+  },
+  cashTagText: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  presetChip: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  presetChipActive: {
+    backgroundColor: colors.accentMuted,
+    borderColor: colors.accent,
+  },
+  presetText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  presetTextActive: {
+    color: colors.accent,
+  },
+  remainingBox: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   rowActions: {
     flexDirection: 'row',

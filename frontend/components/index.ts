@@ -15,3 +15,6 @@ export type { EmptyStateProps } from './EmptyState';
 
 export { MemberCard } from './MemberCard';
 export type { MemberCardProps } from './MemberCard';
+
+export { PaymentModeSelector } from './PaymentModeSelector';
+export type { PaymentModeSelectorProps } from './PaymentModeSelector';

@@ -1,7 +1,13 @@
 import { PLAN_DEFAULT_FEE, getDefaultPlanFee } from '../data/plans';
-import { Member } from '../data/types';
+import { Member, PaymentMode, PaymentRecord } from '../data/types';
 
 export type PaymentStatus = 'paid' | 'partial' | 'unpaid';
+
+export interface MemberPaymentBreakdown {
+  upiPaid: number;
+  cashPaid: number;
+  latestMode: PaymentMode | null;
+}
 
 export { PLAN_DEFAULT_FEE, getDefaultPlanFee };
 
@@ -19,4 +25,26 @@ export function getPaymentStatus(
   if (member.amountPaid >= member.totalFee) return 'paid';
   if (member.amountPaid > 0) return 'partial';
   return 'unpaid';
+}
+
+/** Calculates how much a particular member has paid via UPI (Online) vs Cash. */
+export function getMemberPaymentBreakdown(
+  memberId: string,
+  payments: Pick<PaymentRecord, 'memberId' | 'amount' | 'mode'>[]
+): MemberPaymentBreakdown {
+  let upiPaid = 0;
+  let cashPaid = 0;
+  let latestMode: PaymentMode | null = null;
+
+  for (const payment of payments) {
+    if (payment.memberId !== memberId) continue;
+    if (!latestMode) latestMode = payment.mode;
+    if (payment.mode === 'UPI') {
+      upiPaid += payment.amount;
+    } else {
+      cashPaid += payment.amount;
+    }
+  }
+
+  return { upiPaid, cashPaid, latestMode };
 }

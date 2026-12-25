@@ -16,7 +16,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, EmptyState, Input } from '../../components';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PaymentModeSelector,
+} from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { getDefaultPlanFee, PLAN_CATALOG } from '../../data/plans';
 import { Member, MembershipPlan, PaymentMode } from '../../data/types';
@@ -40,7 +46,6 @@ import {
 } from '../../utils/validation';
 
 const PLANS: MembershipPlan[] = PLAN_CATALOG.map((p) => p.name);
-const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash'];
 
 type PaymentOption = 'full' | 'later' | 'manual';
 
@@ -729,35 +734,12 @@ export default function MemberFormScreen() {
               error={paymentError}
             />
 
-            {parsedPayNow > 0 ? (
-              <View>
-                <Text style={styles.fieldLabel}>Payment Mode</Text>
-                <View style={styles.modeRow}>
-                  {PAYMENT_MODES.map((m) => {
-                    const active = paymentMode === m;
-                    return (
-                      <Pressable
-                        key={m}
-                        onPress={() => setPaymentMode(m)}
-                        style={[
-                          styles.modeChip,
-                          active && styles.modeChipSelected,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.modeText,
-                            active && styles.modeTextSelected,
-                          ]}
-                        >
-                          {m}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
+            <PaymentModeSelector
+              value={paymentMode}
+              onChange={setPaymentMode}
+              label="Paid Via (UPI Online / Cash)"
+              disabled={paymentOption === 'later' && parsedPayNow === 0}
+            />
 
             <View style={styles.statusHintBox}>
               <Ionicons
@@ -778,9 +760,11 @@ export default function MemberFormScreen() {
                   },
                 ]}
               >
-                {liveRemainingDue === 0
-                  ? 'Card badge will show: Paid ✓'
-                  : `Card badge will show: Pending ₹${liveRemainingDue.toLocaleString('en-IN')}`}
+                {parsedPayNow === 0
+                  ? `Marked: Pending ₹${liveRemainingDue.toLocaleString('en-IN')} (Pay Later)`
+                  : liveRemainingDue === 0
+                    ? `Marked: ₹${parsedPayNow.toLocaleString('en-IN')} via ${paymentMode === 'UPI' ? 'UPI (Online)' : 'Cash'} · Paid ✓`
+                    : `Marked: ₹${parsedPayNow.toLocaleString('en-IN')} via ${paymentMode === 'UPI' ? 'UPI (Online)' : 'Cash'} · Pending ₹${liveRemainingDue.toLocaleString('en-IN')}`}
               </Text>
             </View>
 

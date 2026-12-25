@@ -13,7 +13,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, EmptyState, Input } from '../../../components';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PaymentModeSelector,
+} from '../../../components';
 import { useMembers } from '../../../context/MemberContext';
 import { getDefaultPlanFee, PLAN_CATALOG } from '../../../data/plans';
 import { MembershipPlan, PaymentMode } from '../../../data/types';
@@ -25,7 +32,10 @@ import {
   getMembershipStatus,
   toISODate,
 } from '../../../utils/date';
-import { getPendingAmount } from '../../../utils/member';
+import {
+  getMemberPaymentBreakdown,
+  getPendingAmount,
+} from '../../../utils/member';
 import {
   buildCompleteSummaryMessage,
   buildDietPlanMessage,
@@ -37,7 +47,6 @@ import {
 import { sanitizeNumericInput } from '../../../utils/validation';
 
 const PLANS: MembershipPlan[] = PLAN_CATALOG.map((p) => p.name);
-const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash'];
 
 export default function MemberDetailScreen() {
   const router = useRouter();
@@ -82,6 +91,10 @@ export default function MemberDetailScreen() {
   const status = getMembershipStatus(member.expiryDate);
   const daysLeft = getDaysRemaining(member.expiryDate);
   const pending = getPendingAmount(member);
+  const { upiPaid, cashPaid } = getMemberPaymentBreakdown(
+    member.id,
+    paymentHistory
+  );
 
   const badgeProps =
     status === 'expired'
@@ -331,6 +344,28 @@ export default function MemberDetailScreen() {
             <Text style={styles.detailLabel}>Amount Paid</Text>
             <Text style={[styles.detailValue, { color: colors.accent }]}>
               ₹{member.amountPaid.toLocaleString('en-IN')}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Paid via UPI (Online)</Text>
+            <Text
+              style={[
+                styles.detailValue,
+                { color: upiPaid > 0 ? colors.accent : colors.muted },
+              ]}
+            >
+              ₹{upiPaid.toLocaleString('en-IN')}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Paid via Cash</Text>
+            <Text
+              style={[
+                styles.detailValue,
+                { color: cashPaid > 0 ? colors.text : colors.muted },
+              ]}
+            >
+              ₹{cashPaid.toLocaleString('en-IN')}
             </Text>
           </View>
           <View style={styles.detailRow}>
@@ -664,6 +699,30 @@ export default function MemberDetailScreen() {
                     Pay Later (₹0)
                   </Text>
                 </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setRenewPayInput('');
+                    setRenewPayError(undefined);
+                  }}
+                  style={[
+                    styles.presetChip,
+                    renewPayInput.trim() !== '0' &&
+                      (Number(renewPayInput) || 0) !== getPlanFee(renewPlan) &&
+                      styles.presetChipSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      renewPayInput.trim() !== '0' &&
+                        (Number(renewPayInput) || 0) !==
+                          getPlanFee(renewPlan) &&
+                        styles.presetTextSelected,
+                    ]}
+                  >
+                    Manual
+                  </Text>
+                </Pressable>
               </View>
 
               <Input
@@ -678,32 +737,12 @@ export default function MemberDetailScreen() {
                 error={renewPayError}
               />
 
-              {(Number(renewPayInput) || 0) > 0 ? (
-                <View style={styles.modeRow}>
-                  {PAYMENT_MODES.map((m) => {
-                    const active = renewPayMode === m;
-                    return (
-                      <Pressable
-                        key={m}
-                        onPress={() => setRenewPayMode(m)}
-                        style={[
-                          styles.modeChip,
-                          active && styles.modeChipSelected,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.modeText,
-                            active && styles.modeTextSelected,
-                          ]}
-                        >
-                          {m}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
+              <PaymentModeSelector
+                value={renewPayMode}
+                onChange={setRenewPayMode}
+                label="Paid Via (UPI Online / Cash)"
+                disabled={renewPayInput.trim() === '0'}
+              />
 
               <View style={styles.previewBox}>
                 <View>

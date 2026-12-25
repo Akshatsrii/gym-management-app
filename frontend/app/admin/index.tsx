@@ -16,7 +16,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, EmptyState, Input, MemberCard } from '../../components';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  MemberCard,
+  PaymentModeSelector,
+} from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member, PaymentMode } from '../../data/types';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -25,7 +32,10 @@ import {
   MembershipStatus,
   toISODate,
 } from '../../utils/date';
-import { getPendingAmount } from '../../utils/member';
+import {
+  getMemberPaymentBreakdown,
+  getPendingAmount,
+} from '../../utils/member';
 import {
   buildCompleteSummaryMessage,
   sendEmailMessage,
@@ -44,11 +54,9 @@ const FILTER_OPTIONS: { key: StatusFilter; label: string }[] = [
   { key: 'expired', label: 'Expired' },
 ];
 
-const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash'];
-
 export default function AdminDashboardScreen() {
   const router = useRouter();
-  const { members, recordPayment } = useMembers();
+  const { members, recordPayment, getPaymentsForMember } = useMembers();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<StatusFilter>('all');
 
@@ -201,12 +209,16 @@ export default function AdminDashboardScreen() {
   };
 
   const activeDue = payMember ? getPendingAmount(payMember) : 0;
+  const activeBreakdown = payMember
+    ? getMemberPaymentBreakdown(payMember.id, getPaymentsForMember(payMember.id))
+    : { upiPaid: 0, cashPaid: 0, latestMode: null };
   const enteredPay = Math.max(0, Number(payAmountText) || 0);
   const remainingAfterPay = Math.max(0, activeDue - enteredPay);
 
   const renderMemberItem = ({ item }: { item: Member }) => (
     <MemberCard
       member={item}
+      payments={getPaymentsForMember(item.id)}
       onPress={() =>
         router.push({
           pathname: '/admin/member/[id]',
@@ -596,6 +608,18 @@ export default function AdminDashboardScreen() {
                       ₹{payMember.amountPaid.toLocaleString('en-IN')}
                     </Text>
                   </View>
+                  {activeBreakdown.upiPaid > 0 ||
+                  activeBreakdown.cashPaid > 0 ? (
+                    <View style={styles.dueSummaryRow}>
+                      <Text style={styles.dueSummaryLabel}>
+                        UPI / Cash Split
+                      </Text>
+                      <Text style={styles.dueSplitVal}>
+                        UPI ₹{activeBreakdown.upiPaid.toLocaleString('en-IN')} ·
+                        Cash ₹{activeBreakdown.cashPaid.toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                  ) : null}
                   <View style={styles.dueSummaryRow}>
                     <Text style={styles.dueSummaryLabel}>Current Due</Text>
                     <Text
@@ -662,33 +686,11 @@ export default function AdminDashboardScreen() {
                   error={payError}
                 />
 
-                <View>
-                  <Text style={styles.modeHeading}>Payment Mode</Text>
-                  <View style={styles.modeRow}>
-                    {PAYMENT_MODES.map((m) => {
-                      const selected = payMode === m;
-                      return (
-                        <Pressable
-                          key={m}
-                          onPress={() => setPayMode(m)}
-                          style={[
-                            styles.modeChip,
-                            selected && styles.modeChipSelected,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.modeText,
-                              selected && styles.modeTextSelected,
-                            ]}
-                          >
-                            {m}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
+                <PaymentModeSelector
+                  value={payMode}
+                  onChange={setPayMode}
+                  label="Paid Via (UPI Online / Cash)"
+                />
 
                 <View style={styles.remainingRow}>
                   <Text style={styles.dueSummaryLabel}>
@@ -1029,6 +1031,11 @@ const styles = StyleSheet.create({
   dueSummaryVal: {
     color: colors.text,
     fontSize: 14,
+    fontWeight: '700',
+  },
+  dueSplitVal: {
+    color: colors.accent,
+    fontSize: 12,
     fontWeight: '700',
   },
   presetRow: {

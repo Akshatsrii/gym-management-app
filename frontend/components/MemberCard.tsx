@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Member } from '../data/types';
+import { Member, PaymentRecord } from '../data/types';
 import { colors, radius, spacing, typography } from '../theme';
 import {
   formatDisplayDate,
@@ -9,12 +9,13 @@ import {
   getMembershipStatus,
   MembershipStatus,
 } from '../utils/date';
-import { getPendingAmount } from '../utils/member';
+import { getMemberPaymentBreakdown, getPendingAmount } from '../utils/member';
 import { Badge, BadgeVariant } from './Badge';
 import { Card } from './Card';
 
 export interface MemberCardProps {
   member: Member;
+  payments?: PaymentRecord[];
   onPress?: () => void;
   onWhatsApp?: () => void;
   onEmail?: () => void;
@@ -39,6 +40,7 @@ function getInitials(name: string): string {
 
 export function MemberCard({
   member,
+  payments = [],
   onPress,
   onWhatsApp,
   onEmail,
@@ -48,6 +50,7 @@ export function MemberCard({
   const daysLeft = getDaysRemaining(member.expiryDate);
   const badgeConfig = STATUS_BADGE[status];
   const pending = getPendingAmount(member);
+  const { upiPaid, cashPaid } = getMemberPaymentBreakdown(member.id, payments);
 
   const expiryHint =
     daysLeft < 0
@@ -150,6 +153,31 @@ export function MemberCard({
             </Text>
           </View>
         </View>
+
+        {upiPaid > 0 || cashPaid > 0 ? (
+          <View style={styles.modeSummaryRow}>
+            {upiPaid > 0 ? (
+              <View style={[styles.modePill, styles.upiPill]}>
+                <Ionicons
+                  name="qr-code-outline"
+                  size={12}
+                  color={colors.accent}
+                />
+                <Text style={styles.upiPillText}>
+                  UPI: ₹{upiPaid.toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+            {cashPaid > 0 ? (
+              <View style={[styles.modePill, styles.cashPill]}>
+                <Ionicons name="cash-outline" size={12} color={colors.text} />
+                <Text style={styles.cashPillText}>
+                  Cash: ₹{cashPaid.toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </Pressable>
 
       {onWhatsApp || onEmail || onPress || (onPayDue && pending > 0) ? (
@@ -333,6 +361,39 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     marginTop: 1,
+  },
+  modeSummaryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+    marginTop: spacing.sm + 2,
+  },
+  modePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 3,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+  },
+  upiPill: {
+    backgroundColor: colors.accentMuted,
+    borderColor: 'rgba(198, 244, 50, 0.35)',
+  },
+  upiPillText: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  cashPill: {
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+  },
+  cashPillText: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: '600',
   },
   quickActions: {
     flexDirection: 'row',
