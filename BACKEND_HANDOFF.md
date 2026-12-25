@@ -1,8 +1,10 @@
-# IRONPULSE Gym Management App — Frontend & Backend Developer Documentation
+# Lean & Fit Gym — Frontend & Backend Developer Documentation
 
-This document is the complete technical guide for backend developers integrating a server/database with the **IRONPULSE** React Native (Expo) frontend.
+This document is the technical guide for backend developers integrating and extending the **Lean & Fit Gym** React Native (Expo) frontend with `Gym_backend` (or any custom REST API).
 
-The frontend is currently **100% self-contained** using local mock data persisted via `AsyncStorage`, and is already structured behind a clean **service adapter layer (`services/`)** so you can connect a live REST API by changing **one boolean flag (`ENV.USE_MOCK_API = false`)** without modifying any UI screen or React Context.
+The frontend supports both:
+- **Live Backend Mode (`ENV.USE_MOCK_API = false`, current default)** — connected to `Gym_backend` (Express + PostgreSQL on `/api`), with local `AsyncStorage` overlays only where backend tables are still being built (e.g. diet plans and addresses).
+- **Offline Mock Mode (`ENV.USE_MOCK_API = true`)** — 100% self-contained using `AsyncStorage` seed data (`8` mock members and seeded payments).
 
 ---
 
@@ -67,7 +69,7 @@ All frontend application files live inside `frontend/`.
 | `README.md` | Root overview, Mermaid diagrams, and setup instructions. |
 | `BACKEND_HANDOFF.md` | This backend & codebase documentation file. |
 | `frontend/package.json` | Dependencies (`expo`, `expo-router`, `@react-native-async-storage/async-storage`, `@expo/vector-icons`, `@react-native-community/datetimepicker`, `react-native-safe-area-context`, `react-native-web`) and scripts (`start`, `android`, `ios`, `web`). Entry point is `expo-router/entry`. |
-| `frontend/app.json` | Expo config: app name (`Gym`), URL scheme (`gym`), dark UI style (`#121417`), Expo Router plugin, DateTimePicker plugin, and Metro web bundler. |
+| `frontend/app.json` | Expo config: app name (`Lean & Fit Gym`), slug (`lean-and-fit-gym`), URL scheme (`leanandfitgym`), dark UI style (`#121417`), Expo Router plugin, DateTimePicker plugin, and Metro web bundler. |
 | `frontend/tsconfig.json` | TypeScript strict config extending `expo/tsconfig.base`. |
 | `frontend/.env.example` | Environment template for `EXPO_PUBLIC_API_URL`. |
 | `frontend/index.ts` / `frontend/App.tsx` | Default Expo template entry files kept for compatibility; actual routing entry is `expo-router/entry` (`frontend/app/_layout.tsx`). |
@@ -78,21 +80,21 @@ All frontend application files live inside `frontend/`.
 | `app/_layout.tsx` | Root | Mounts `AuthProvider`, `MemberProvider`, `StatusBar`, and `RootNavigator` (redirects unauthenticated users to `/auth`, authenticated admins to `/admin`). Registers all stack routes. |
 | `app/index.tsx` | `/` | Initial loading spinner while `RootNavigator` resolves session and redirects. |
 | `app/auth.tsx` | `/auth` | Admin-only sign-in screen with gym logo (`assets/gym-logo.jpg`), email & password inputs (show/hide toggle), inline validation errors, and demo credentials pill (`admin@gym.com / admin123`). Calls `useAuth().login()`. |
-| `app/admin/index.tsx` | `/admin` | Admin Dashboard: pinned header (`gym-logo.jpg` + Profile button), hero revenue banner (`gym-hero.jpg` showing Collected Fees & Pending Dues), 2×2 Quick Actions (**Add Member**, **Collect Fees**, **Diet Plans**, **Reminders**), status filter cards (**Total**, **Active**, **Expiring**, **Expired**), search by name or 10-digit phone, status chips, `MemberCard` list with 1-tap WhatsApp/Email/Details, and floating `+` FAB. |
-| `app/admin/profile.tsx` | `/admin/profile` | Admin Profile: shows admin name, email, phone, gym summary metrics, **Reset Demo Data** button (`resetMockData()` — mock mode only), and **Logout** (`logout()`). |
-| `app/admin/member-form.tsx` | `/admin/member-form` (`?id=...`) | Add or Edit Member form: Name, 10-digit Phone, Email, Address, Plan (`Monthly \| Quarterly \| Yearly`), Start Date picker, auto-calculated read-only **Expiry Date**, Total Fee, Amount Paid. Validates required fields, duplicate phone, and `amountPaid <= totalFee`. Calls `addMember()` or `updateMember()`. |
-| `app/admin/member/[id].tsx` | `/admin/member/:id` | Member Detail hub: contact info, **Subscription Details** + **Days Remaining** + WhatsApp/Email share, **Diet Plan** preview + Assign/Edit shortcut + WhatsApp/Email share, **Send Complete Plan & Diet** (combined WhatsApp/Email), **Payment History** list, **Edit Member**, **Renew Membership** modal (`renewMember()`), and **Delete Member** (`deleteMember()`). |
-| `app/admin/payments.tsx` | `/admin/payments` | Payments screen: **Total Collected** & **Total Pending** summary cards, **All / Paid / Due** filter chips, member rows with Total/Paid/Due, **Record Payment** modal (`Cash` or `UPI`, date picker, amount `<= due` calling `recordPayment()`), and quick WhatsApp/Email fee reminder buttons on due rows. |
+| `app/admin/index.tsx` | `/admin` | Admin Dashboard: pinned header (`gym-logo.jpg` + Profile button), hero revenue banner (`gym-hero.jpg` showing Collected Fees & Pending Dues), 2×2 Quick Actions (**Add Member**, **Collect Fees**, **Diet Plans**, **Reminders**), status filter cards (**Total**, **Active**, **Expiring**, **Expired**), search by name or 10-digit phone, filter chips (**All / Pending Fee / Paid / Active / Expiring / Expired**), `MemberCard` list with outside **Pending/Paid** & **UPI/Cash** marks + inline **Collect Payment** modal, and floating `+` FAB. |
+| `app/admin/profile.tsx` | `/admin/profile` | Admin Profile: shows admin name, email, phone, **Lean & Fit Gym** summary metrics, **Reset Demo Data** button (`resetMockData()` — mock mode only), and **Logout** (`logout()`). |
+| `app/admin/member-form.tsx` | `/admin/member-form` (`?id=...`) | 2-Step Add Member (Step 1: Details + 2-column grid of 6 Lean & Fit plans + Date of Birth + Start Date + live read-only **Expiry Date**; Step 2 modal: **Pay Full**, **Pay Later (₹0)**, or **Manual** partial amount + `UPI (Online)` / `Cash` `PaymentModeSelector`) and Edit Member form. |
+| `app/admin/member/[id].tsx` | `/admin/member/:id` | Member Detail hub: contact info, **Subscription Details** + **Days Remaining** + **Paid via UPI (Online)** & **Paid via Cash** breakdown + WhatsApp/Email share, **Diet Plan** preview + Assign/Edit + WhatsApp/Email share, **Send Complete Plan & Diet**, **Payment History**, **Edit Member**, **Renew Membership** modal (6 plans + Full/Pay Later/Manual + `UPI`/`Cash`), and **Delete Member**. |
+| `app/admin/payments.tsx` | `/admin/payments` | Payments screen: **Total Collected** (with overall `UPI` / `Cash` split) & **Total Pending** summary cards, **All / Paid / Due** filter chips, member rows with Total/Paid/Due + per-customer `UPI` / `Cash` pills, **Record Payment** modal (**Pay Full Due** / **Manual Amount**, `UPI (Online)` / `Cash` `PaymentModeSelector`, live remaining preview, date picker), and WhatsApp/Email fee reminder buttons. |
 | `app/admin/diet-plans.tsx` | `/admin/diet-plans` (`?memberId=...`) | Diet Plan editor: searchable member picker modal, 1-tap **Quick Templates** (`Weight Loss`, `Muscle Gain`, `Balanced Veg`), inputs for `breakfast`, `lunch`, `snack`, `dinner`, `notes`, **Save Diet Plan** (`updateDietPlan()`), and **Send Diet Plan to Member** (WhatsApp / Email). |
 | `app/admin/reminders.tsx` | `/admin/reminders` | Follow-up list of members who are **Expiring** (`<= 7` days), **Expired** (`< 0` days), or have `due > 0`. Includes **All / Expiring / Expired / Fee Due** filter chips and manual **WhatsApp** & **Email** buttons. |
 
 ### `services/` — Backend & Storage Adapter Layer
 | File | Purpose |
 | --- | --- |
-| `services/config.ts` | Holds `ENV.USE_MOCK_API` (currently `true`), `ENV.API_BASE_URL` (reads `EXPO_PUBLIC_API_URL` or defaults to `http://localhost:4000/api/v1`), `ENV.REQUEST_TIMEOUT_MS` (`15000`), and `STORAGE_KEYS`. |
+| `services/config.ts` | Holds `ENV.USE_MOCK_API` (currently `false`, connected to `Gym_backend`), `ENV.API_BASE_URL` (reads `EXPO_PUBLIC_API_URL` or defaults to `http://localhost:3000/api`), `ENV.REQUEST_TIMEOUT_MS` (`15000`), and `STORAGE_KEYS`. |
 | `services/apiClient.ts` | Generic `apiRequest<T>()` wrapper around `fetch` with automatic `Authorization: Bearer <token>` injection, `AbortController` timeout, JSON parsing, and standardized `ApiError` (`status`, `message`, `field`, `code`). |
-| `services/authService.ts` | Defines `IAuthService`, `MockAuthService` (AsyncStorage), and `HttpAuthService` (`POST /auth/login`, `GET /auth/me`, `POST /auth/logout`). Exports `authService` based on `ENV.USE_MOCK_API`. |
-| `services/memberService.ts` | Defines `IMemberService`, `MockMemberService` (AsyncStorage), and `HttpMemberService` (`/members`, `/members/:id`, `/members/:id/renew`, `/members/:id/diet-plan`, `/payments`). Exports `memberService` based on `ENV.USE_MOCK_API`. |
+| `services/authService.ts` | Defines `IAuthService`, `MockAuthService` (`AsyncStorage`), and `HttpAuthService` (`POST /api/admin/login`, `GET /api/plans` session verification). Exports `authService` based on `ENV.USE_MOCK_API`. |
+| `services/memberService.ts` | Defines `IMemberService`, `MockMemberService` (`AsyncStorage`), and `HttpMemberService` (`/plans`, `/addPlan`, `/users`, `/user/create`, `/users/:id`, `/payments`, `/payments/create/:id`, plus local overlays for `dietPlan`/`address`). Exports `memberService` based on `ENV.USE_MOCK_API`. |
 | `services/index.ts` | Barrel export for `ENV`, `STORAGE_KEYS`, `ApiError`, `apiRequest`, `authService`, `memberService`, and interfaces. |
 
 ### `context/` — React State Providers
@@ -105,15 +107,16 @@ All frontend application files live inside `frontend/`.
 | File | Purpose |
 | --- | --- |
 | `data/types.ts` | All domain models (`Member`, `DietPlan`, `MembershipPlan`, `UserAccount`, `AuthSession`, `PaymentRecord`, `PaymentMode`) and API DTOs (`LoginRequestDTO`, `AuthResponseDTO`, `CreateMemberDTO`, `UpdateMemberDTO`, `RenewMemberDTO`, `RecordPaymentDTO`, `RecordPaymentResponseDTO`). |
+| `data/plans.ts` | `PLAN_CATALOG`, `PLAN_MONTHS`, `PLAN_DEFAULT_FEE`, `getPlanMonths`, and `getDefaultPlanFee` for the 6 Lean & Fit Gym plans (`1 Month`, `3 Months`, `6 Months`, `1 Year`, `Girls Offer`, `Personal Training`). |
 | `data/mockAuth.ts` | Demo Admin account (`admin@gym.com` / `admin123`) used by `MockAuthService`. |
-| `data/mockMembers.ts` | `createMockMembers()` generating 8 realistic members anchored relative to today's date (covering active, expiring within 7 days, expired, and pending payment scenarios). |
+| `data/mockMembers.ts` | `createMockMembers()` generating 8 realistic members anchored relative to today's date covering all 6 Lean & Fit Gym plans (active, expiring within 7 days, expired, paid, and pending payment scenarios). |
 | `data/dietTemplates.ts` | `DIET_TEMPLATES` (`Weight Loss`, `Muscle Gain`, `Balanced Veg`) for 1-tap form prefill on the Diet Plans screen. |
 
 ### `utils/` — Pure Business Logic & Helpers
 | File | Purpose |
 | --- | --- |
-| `utils/date.ts` | `toISODate`, `parseISODate` (handles both `YYYY-MM-DD` and full ISO-8601 strings), `addDays`, `addMonths` (with month-end clamping), `computeExpiryDate` (`1`, `3`, `12` months), `getDaysRemaining`, `getMembershipStatus` (`expired` / `expiring` / `active`), `formatDisplayDate`. |
-| `utils/member.ts` | `PLAN_DURATION_DAYS`, `PLAN_DEFAULT_FEE` (`Monthly: 1500`, `Quarterly: 4000`, `Yearly: 14000`), `getPendingAmount`, `getPaymentStatus`. |
+| `utils/date.ts` | `toISODate`, `parseISODate` (handles both `YYYY-MM-DD` and full ISO-8601 strings), `addDays`, `addMonths` (with month-end clamping), `computeExpiryDate` (`1`, `3`, `6`, `12` months via `getPlanMonths`), `getDaysRemaining`, `getMembershipStatus` (`expired` / `expiring` / `active`), `formatDisplayDate`. |
+| `utils/member.ts` | Re-exports `PLAN_DEFAULT_FEE` & `getDefaultPlanFee`, and provides `getPendingAmount`, `getPaymentStatus`, and `getMemberPaymentBreakdown` (`upiPaid`, `cashPaid`, `latestMode`). |
 | `utils/validation.ts` | `normalizeEmail`, `normalizePhone`, `normalizeDigits`, `sanitizePhoneInput`, `sanitizeNumericInput`, `validateName`, `validateEmail`, `validatePhone`, `validatePassword`, `validateConfirmPassword`, `isDuplicatePhone`. |
 | `utils/messaging.ts` | Client-side `Linking` helpers: `sendWhatsAppMessage`, `sendEmailMessage`, `hasDietContent`, `buildReminderMessage`, `buildSubscriptionDetailsMessage`, `buildDietPlanMessage`, `buildCompleteSummaryMessage`. |
 
@@ -126,9 +129,10 @@ All frontend application files live inside `frontend/`.
 | `components/Card.tsx` | Dark surface container (`default`, `elevated`, `outlined`) with optional `onPress`. |
 | `components/Badge.tsx` | Status pill (`accent`, `warning`, `danger`, `muted`) with optional status dot. |
 | `components/EmptyState.tsx` | Centered empty state with icon, title, description, and optional CTA button. |
-| `components/MemberCard.tsx` | Member summary card with initials avatar, phone, address, plan, paid/due, expiry & days left, status badge, and 1-tap WhatsApp / Email / Details footer. |
+| `components/MemberCard.tsx` | Member summary card with initials avatar, phone, address, plan, paid/due, expiry & days left, membership badge + outside `Pending ₹...` / `Paid ✓` badge, per-member `UPI` / `Cash` mode tags, and 1-tap `Pay Due` / WhatsApp / Email / Details footer. |
+| `components/PaymentModeSelector.tsx` | Two-button selector for marking payments as **UPI (Online)** or **Cash** across Add Member, Collect Payment, Payments screen, and Renew modals. |
 | `components/index.ts` | Barrel export for all components. |
-| `assets/gym-logo.jpg` & `assets/gym-hero.jpg` | Custom dark charcoal & lime gym emblem and interior hero banner bundled statically via `require(...)`. |
+| `assets/gym-logo.jpg` & `assets/gym-hero.jpg` | Custom Lean & Fit Gym neon-lime LF monogram logo (plus `icon.png`, `android-icon-foreground.png`, `splash-icon.png`, `favicon.png`) and gym hero banner bundled via `require(...)`. |
 
 ---
 
@@ -137,7 +141,14 @@ All frontend application files live inside `frontend/`.
 All models live in [`frontend/data/types.ts`](frontend/data/types.ts):
 
 ```ts
-export type MembershipPlan = 'Monthly' | 'Quarterly' | 'Yearly';
+export type MembershipPlan =
+  | '1 Month'
+  | '3 Months'
+  | '6 Months'
+  | '1 Year'
+  | 'Girls Offer'
+  | 'Personal Training'
+  | (string & {});
 export type PaymentMode = 'Cash' | 'UPI';
 export type UserRole = 'admin';
 
@@ -209,7 +220,7 @@ If using **PostgreSQL** (or any relational DB), here is the exact normalized str
 | `phone` | `VARCHAR(20)` | `UNIQUE NOT NULL` (enforce uniqueness on last 10 digits) |
 | `email` | `VARCHAR(160)` | `NOT NULL` |
 | `address` | `TEXT` | `NOT NULL` |
-| `plan` | `VARCHAR(20)` | `CHECK (plan IN ('Monthly', 'Quarterly', 'Yearly'))` |
+| `plan` | `VARCHAR(40)` | `CHECK (plan IN ('1 Month', '3 Months', '6 Months', '1 Year', 'Girls Offer', 'Personal Training'))` |
 | `total_fee` | `NUMERIC(10,2)` | `CHECK (total_fee > 0)` |
 | `amount_paid` | `NUMERIC(10,2)` | `CHECK (amount_paid >= 0 AND amount_paid <= total_fee)` |
 | `start_date` | `DATE` | `NOT NULL` |
@@ -327,9 +338,9 @@ Base URL configured in `services/config.ts`: `http://localhost:4000/api/v1` (or 
         "phone": "+91 9876543210",
         "email": "aarav.sharma@example.com",
         "address": "42 Indiranagar 100ft Rd, Bengaluru",
-        "plan": "Yearly",
-        "totalFee": 14000,
-        "amountPaid": 14000,
+        "plan": "1 Year",
+        "totalFee": 6000,
+        "amountPaid": 6000,
         "startDate": "2026-08-21",
         "expiryDate": "2027-08-21",
         "dietPlan": {
@@ -353,9 +364,9 @@ Creates a new member and, if `amountPaid > 0`, creates an initial `PaymentRecord
     "phone": "+91 9876501234",
     "email": "rahul@example.com",
     "address": "12 MG Road, Bengaluru",
-    "plan": "Monthly",
-    "totalFee": 1500,
-    "amountPaid": 1000,
+    "plan": "1 Month",
+    "totalFee": 1000,
+    "amountPaid": 500,
     "startDate": "2026-12-19",
     "expiryDate": "2027-01-19",
     "initialPaymentMode": "Cash"
@@ -370,9 +381,9 @@ Creates a new member and, if `amountPaid > 0`, creates an initial `PaymentRecord
       "phone": "+91 9876501234",
       "email": "rahul@example.com",
       "address": "12 MG Road, Bengaluru",
-      "plan": "Monthly",
-      "totalFee": 1500,
-      "amountPaid": 1000,
+      "plan": "1 Month",
+      "totalFee": 1000,
+      "amountPaid": 500,
       "startDate": "2026-12-19",
       "expiryDate": "2027-01-19",
       "dietPlan": {
@@ -386,7 +397,7 @@ Creates a new member and, if `amountPaid > 0`, creates an initial `PaymentRecord
     "initialPayment": {
       "id": "pay-101",
       "memberId": "m-101",
-      "amount": 1000,
+      "amount": 500,
       "date": "2026-12-19",
       "mode": "Cash",
       "note": "Initial membership payment"
@@ -418,11 +429,11 @@ Updates the member's `plan`, `startDate`, `expiryDate`, `totalFee`, `amountPaid`
 - **Request Body (`RenewMemberDTO`):**
   ```json
   {
-    "plan": "Quarterly",
+    "plan": "3 Months",
     "startDate": "2026-12-19",
     "expiryDate": "2027-03-19",
-    "totalFee": 4000,
-    "amountPaid": 4000,
+    "totalFee": 2500,
+    "amountPaid": 2500,
     "mode": "UPI"
   }
   ```
@@ -433,10 +444,10 @@ Updates the member's `plan`, `startDate`, `expiryDate`, `totalFee`, `amountPaid`
     "payment": {
       "id": "pay-205",
       "memberId": "m-7",
-      "amount": 4000,
+      "amount": 2500,
       "date": "2026-12-19",
       "mode": "UPI",
-      "note": "Quarterly renewal"
+      "note": "3 Months renewal"
     }
   }
   ```
@@ -518,9 +529,12 @@ Atomically inserts a payment record and adds `amount` to `member.amountPaid`.
 Make sure your backend enforces the same rules the frontend already checks:
 
 1. **Membership Plans & Default Fees:**
-   - `Monthly`: +1 calendar month (default fee `1500`)
-   - `Quarterly`: +3 calendar months (default fee `4000`)
-   - `Yearly`: +12 calendar months (default fee `14000`)
+   - `1 Month`: +1 calendar month (`1000`)
+   - `3 Months`: +3 calendar months (`2500`)
+   - `6 Months`: +6 calendar months (`4500`)
+   - `1 Year`: +12 calendar months (`6000`)
+   - `Girls Offer`: +1 calendar month (`800` placeholder — confirm exact offer rate in `frontend/data/plans.ts`)
+   - `Personal Training`: +1 calendar month (`4000`)
    - Month-end clamping: e.g., `2026-01-31` + 1 month → `2026-02-28` (not March 3).
 2. **Membership Status (computed on the frontend from `expiryDate`):**
    - `Expired`: `daysRemaining < 0` (expiry date is before today)
