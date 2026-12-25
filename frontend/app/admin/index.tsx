@@ -145,7 +145,7 @@ export default function AdminDashboardScreen() {
     sendEmailMessage(
       member.email,
       member.name,
-      `Gym Plan & Diet Summary - IRONPULSE (${member.name})`,
+      `Gym Plan & Diet Summary - Lean & Fit Gym (${member.name})`,
       buildCompleteSummaryMessage(member)
     );
 
@@ -501,7 +501,7 @@ export default function AdminDashboardScreen() {
             />
             <View style={styles.titleBlock}>
               <Text style={styles.title} numberOfLines={1}>
-                IRONPULSE
+                LEAN &amp; FIT GYM
               </Text>
               <Text style={styles.subtitle} numberOfLines={1}>
                 Gym Admin Console

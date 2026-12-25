@@ -265,7 +265,7 @@ export default function PaymentsScreen() {
                 sendEmailMessage(
                   item.email,
                   item.name,
-                  `Fee Reminder - IRONPULSE Gym (${item.name})`,
+                  `Fee Reminder - Lean & Fit Gym (${item.name})`,
                   buildReminderMessage(item)
                 )
               }

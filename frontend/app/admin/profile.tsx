@@ -86,7 +86,7 @@ export default function AdminProfileScreen() {
             </View>
             <View style={styles.row}>
               <Text style={styles.label}>Gym Brand</Text>
-              <Text style={styles.value}>IRONPULSE Fitness</Text>
+              <Text style={styles.value}>Lean &amp; Fit Gym</Text>
             </View>
           </Card>
 

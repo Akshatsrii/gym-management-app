@@ -79,9 +79,9 @@ export default function AuthScreen() {
               style={styles.logoImage}
               resizeMode="cover"
             />
-            <Text style={styles.brandTitle}>IRONPULSE</Text>
+            <Text style={styles.brandTitle}>LEAN &amp; FIT GYM</Text>
             <Text style={styles.brandSubtitle}>
-              Smart Gym & Member Console
+              Admin &amp; Member Management Console
             </Text>
           </View>
 

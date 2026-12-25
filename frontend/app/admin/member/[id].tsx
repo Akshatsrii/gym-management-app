@@ -217,7 +217,7 @@ export default function MemberDetailScreen() {
     sendEmailMessage(
       member.email,
       member.name,
-      `Subscription Details - IRONPULSE Gym (${member.name})`,
+      `Subscription Details - Lean & Fit Gym (${member.name})`,
       buildSubscriptionDetailsMessage(member)
     );
 
@@ -241,7 +241,7 @@ export default function MemberDetailScreen() {
     return sendEmailMessage(
       member.email,
       member.name,
-      `Your Diet Plan - IRONPULSE Gym (${member.name})`,
+      `Your Diet Plan - Lean & Fit Gym (${member.name})`,
       buildDietPlanMessage(member.name, member.plan, member.dietPlan)
     );
   };
@@ -257,7 +257,7 @@ export default function MemberDetailScreen() {
     sendEmailMessage(
       member.email,
       member.name,
-      `Complete Gym Plan & Diet - IRONPULSE (${member.name})`,
+      `Complete Gym Plan & Diet - Lean & Fit Gym (${member.name})`,
       buildCompleteSummaryMessage(member)
     );
 

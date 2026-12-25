@@ -57,7 +57,7 @@ export default function RemindersScreen() {
     sendEmailMessage(
       member.email,
       member.name,
-      `Membership Reminder - IRONPULSE Gym (${member.name})`,
+      `Membership Reminder - Lean & Fit Gym (${member.name})`,
       buildReminderMessage(member)
     );
 

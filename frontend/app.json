@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Gym",
-    "slug": "Gym",
-    "scheme": "gym",
+    "name": "Lean & Fit Gym",
+    "slug": "lean-and-fit-gym",
+    "scheme": "leanandfitgym",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

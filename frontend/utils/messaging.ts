@@ -88,7 +88,7 @@ export function buildReminderMessage(member: Member): string {
       ? `Pending due amount: ₹${due.toLocaleString('en-IN')}.`
       : 'Due amount: ₹0 (Paid).';
 
-  return `Hi ${member.name}, this is a reminder from IRONPULSE Gym regarding your ${member.plan} membership (Expiry date: ${expiryLabel}). ${dueText} Please reach out to renew or clear any pending balance.`;
+  return `Hi ${member.name}, this is a reminder from Lean & Fit Gym regarding your ${member.plan} membership (Expiry date: ${expiryLabel}). ${dueText} Please reach out to renew or clear any pending balance.`;
 }
 
 export function buildSubscriptionDetailsMessage(member: Member): string {
@@ -105,7 +105,7 @@ export function buildSubscriptionDetailsMessage(member: Member): string {
         : `Active (${daysLeft} days remaining)`;
 
   return [
-    `Hi ${member.name}, here are your IRONPULSE Gym subscription details:`,
+    `Hi ${member.name}, here are your Lean & Fit Gym subscription details:`,
     ``,
     `• Plan: ${member.plan}`,
     `• Status: ${statusLabel}`,
@@ -115,7 +115,7 @@ export function buildSubscriptionDetailsMessage(member: Member): string {
     `• Amount Paid: ₹${member.amountPaid.toLocaleString('en-IN')}`,
     `• Pending Due: ₹${due.toLocaleString('en-IN')}`,
     ``,
-    `Thank you for training with IRONPULSE Gym!`,
+    `Thank you for training with Lean & Fit Gym!`,
   ].join('\n');
 }
 
@@ -125,7 +125,7 @@ export function buildDietPlanMessage(
   diet: DietPlan
 ): string {
   const lines = [
-    `Hi ${memberName}, here is your IRONPULSE Gym Diet Plan (${plan} Membership):`,
+    `Hi ${memberName}, here is your Lean & Fit Gym Diet Plan (${plan} Membership):`,
     ``,
     `• Breakfast: ${diet.breakfast.trim() || 'Not specified'}`,
     `• Lunch: ${diet.lunch.trim() || 'Not specified'}`,

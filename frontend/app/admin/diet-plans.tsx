@@ -132,7 +132,7 @@ export default function AdminDietPlansScreen() {
       Alert.alert('Empty Diet Plan', 'Add at least one meal or note first.');
       return;
     }
-    const subject = `Your Gym Diet Plan - IRONPULSE Gym (${selectedMember.name})`;
+    const subject = `Your Gym Diet Plan - Lean & Fit Gym (${selectedMember.name})`;
     const body = buildDietPlanMessage(
       selectedMember.name,
       selectedMember.plan,
