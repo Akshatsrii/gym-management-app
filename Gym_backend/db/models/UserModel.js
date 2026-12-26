@@ -107,6 +107,21 @@ const UserModel = {
         await pool.query("DELETE FROM users WHERE id = $1", [userId]);
         return existing;
     },
-};
+     async findUserByName(name){
+    try {
+        const query = `
+            SELECT  FROM users
+            WHERE name ILIKE $1
+        `;
 
+        const result = await pool.query(query, [`%${name}%`]);
+
+        return result.rows.map(toUserDTO);
+
+    } catch (error) {
+        console.error("Error finding user:", error);
+        throw error;
+    }
+}
+}
 export default UserModel;

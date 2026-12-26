@@ -23,6 +23,9 @@ class UserService {
     async find() {
         return UserModel.find();
     }
-    
+    async findByName(name){
+        if(!name) return null;
+        return UserModel.findUserByName(name);
+    }
 }
 export default  new UserService();

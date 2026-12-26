@@ -1,5 +1,6 @@
 import userServices from "../Services/UserServices.js";
 import sortingServices from "../Services/SortingServices.js";
+import UserServices from "../Services/UserServices.js";
 class UserController {
     async createUser(req, res) {
         try {
@@ -78,6 +79,18 @@ async updateUser(req, res) {
             res.status(200).json(users);
         } catch (error) {
             res.status(500).json({ message: error.message });
+        }
+    }
+    async findUserByName(req,res){
+        try{
+            const name =req.query.name;
+            if(!name){
+                res.status(402).json("name is required");
+            }
+            const users = UserServices.findByName(name);
+            return res.status(200).json(users);
+        }catch(e){
+            return res.status(500).json({Message:"Internal Server Error",error:e});
         }
     }
 }
