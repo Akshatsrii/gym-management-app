@@ -21,6 +21,9 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
+app.get("/api/health", (_req, res) => {
+    res.status(200).json({ ok: true, service: "lean-and-fit-gym-api" });
+});
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api",planRoutes);

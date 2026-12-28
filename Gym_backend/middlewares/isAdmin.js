@@ -2,6 +2,10 @@ import jwt from "jsonwebtoken";
 
 export default function isAdmin(req, res, next) {
     try {
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({ message: "JWT_SECRET is not configured" });
+        }
+
         const authHeader = req.headers.authorization;
         const bearerToken =
             typeof authHeader === "string" && authHeader.startsWith("Bearer ")

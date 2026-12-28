@@ -14,14 +14,15 @@ const PaymentModel = {
     async create(paymentDetails) {
         const { rows } = await pool.query(
             `INSERT INTO payments
-                (id, amount_paid, remaining_amount, payment_method, user_id, plan_id, created_by)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
+                (id, amount_paid, remaining_amount, payment_method, status, user_id, plan_id, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
              RETURNING ${columns}`,
             [
                 randomUUID(),
                 paymentDetails.amountPaid,
                 paymentDetails.remainingAmount ?? 0,
                 paymentDetails.paymentMethod || "CASH",
+                paymentDetails.status || "pending",
                 paymentDetails.user?._id || paymentDetails.user,
                 paymentDetails.plan?._id || paymentDetails.plan,
                 paymentDetails.createdBy?._id || paymentDetails.createdBy || null,
