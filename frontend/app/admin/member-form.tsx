@@ -90,6 +90,7 @@ export default function MemberFormScreen() {
     existingMember ? String(existingMember.amountPaid) : ''
   );
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showDobPicker, setShowDobPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -113,6 +114,18 @@ export default function MemberFormScreen() {
     [startDate, plan]
   );
 
+  const computedAge = useMemo(() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth.trim())) return null;
+    const dob = parseISODate(dateOfBirth);
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+      age -= 1;
+    }
+    return age >= 0 && age <= 120 ? age : null;
+  }, [dateOfBirth]);
+
   const handlePlanChange = (nextPlan: MembershipPlan) => {
     setPlan(nextPlan);
     if (!isEditing || !ENV.USE_MOCK_API) {
@@ -129,6 +142,20 @@ export default function MemberFormScreen() {
     }
     if (event.type === 'dismissed' || !selectedDate) return;
     setStartDate(toISODate(selectedDate));
+  };
+
+  const handleDobChange = (
+    event: DateTimePickerEvent,
+    selectedDate?: Date
+  ) => {
+    if (Platform.OS === 'android') {
+      setShowDobPicker(false);
+    }
+    if (event.type === 'dismissed' || !selectedDate) return;
+    setDateOfBirth(toISODate(selectedDate));
+    if (errors.dateOfBirth) {
+      setErrors((p) => ({ ...p, dateOfBirth: undefined }));
+    }
   };
 
   const shiftStartDate = (days: number) => {
@@ -177,6 +204,11 @@ export default function MemberFormScreen() {
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleGoBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/admin');
   };
 
   const handleNextToSubscription = () => {
@@ -264,21 +296,34 @@ export default function MemberFormScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {!isEditing ? (
-            <View style={styles.stepBar}>
-              <View style={[styles.stepPill, styles.stepActive]}>
-                <Text style={styles.stepActiveText}>1. Member Details</Text>
+          <View style={styles.topRow}>
+            <Pressable
+              onPress={handleGoBack}
+              style={({ pressed }) => [
+                styles.backBtn,
+                pressed && { opacity: 0.78 },
+              ]}
+            >
+              <Ionicons name="arrow-back" size={16} color={colors.text} />
+              <Text style={styles.backBtnText}>Back</Text>
+            </Pressable>
+
+            {!isEditing ? (
+              <View style={styles.stepBar}>
+                <View style={[styles.stepPill, styles.stepActive]}>
+                  <Text style={styles.stepActiveText}>1. Details</Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color={colors.muted}
+                />
+                <View style={[styles.stepPill, styles.stepPending]}>
+                  <Text style={styles.stepPendingText}>2. Plan &amp; Pay</Text>
+                </View>
               </View>
-              <Ionicons
-                name="chevron-forward"
-                size={14}
-                color={colors.muted}
-              />
-              <View style={[styles.stepPill, styles.stepPending]}>
-                <Text style={styles.stepPendingText}>2. Plan & Payment</Text>
-              </View>
-            </View>
-          ) : null}
+            ) : null}
+          </View>
 
           <Card style={styles.card}>
             {!isEditing ? (
@@ -327,20 +372,100 @@ export default function MemberFormScreen() {
               error={errors.email}
             />
 
-            <Input
-              label="Date of Birth (YYYY-MM-DD)"
-              placeholder="1998-01-01"
-              value={dateOfBirth}
-              onChangeText={(t) => {
-                setDateOfBirth(t);
-                if (errors.dateOfBirth) {
-                  setErrors((p) => ({ ...p, dateOfBirth: undefined }));
-                }
-              }}
-              keyboardType="numbers-and-punctuation"
-              maxLength={10}
-              error={errors.dateOfBirth}
-            />
+            <View style={styles.fieldGroup}>
+              <View style={styles.dobLabelRow}>
+                <Text style={styles.fieldLabel}>Date of Birth</Text>
+                {computedAge !== null ? (
+                  <View style={styles.ageBadge}>
+                    <Text style={styles.ageBadgeText}>
+                      Age: {computedAge} yrs
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {Platform.OS === 'web' ? (
+                <View style={styles.webDateInputWrap}>
+                  {React.createElement('input', {
+                    type: 'date',
+                    value: dateOfBirth,
+                    max: toISODate(new Date()),
+                    onChange: (e: { target?: { value?: string } }) => {
+                      const next = e.target?.value;
+                      if (next) {
+                        setDateOfBirth(next);
+                        if (errors.dateOfBirth) {
+                          setErrors((p) => ({ ...p, dateOfBirth: undefined }));
+                        }
+                      }
+                    },
+                    style: {
+                      width: '100%',
+                      backgroundColor: colors.background,
+                      color: colors.text,
+                      borderWidth: 1,
+                      borderStyle: 'solid',
+                      borderColor: errors.dateOfBirth
+                        ? colors.danger
+                        : colors.border,
+                      borderRadius: radius.md,
+                      padding: '12px 14px',
+                      fontSize: 15,
+                      colorScheme: 'dark',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    },
+                  })}
+                </View>
+              ) : (
+                <>
+                  <Pressable
+                    style={[
+                      styles.dateButton,
+                      errors.dateOfBirth && styles.dateButtonError,
+                    ]}
+                    onPress={() => setShowDobPicker((prev) => !prev)}
+                  >
+                    <View style={styles.dateLeft}>
+                      <Ionicons
+                        name="calendar-outline"
+                        size={18}
+                        color={colors.accent}
+                      />
+                      <Text style={styles.dateValue}>
+                        {formatDisplayDate(dateOfBirth)}
+                      </Text>
+                    </View>
+                    <Text style={styles.changeText}>Select</Text>
+                  </Pressable>
+
+                  {showDobPicker ? (
+                    <View style={styles.pickerContainer}>
+                      <DateTimePicker
+                        value={parseISODate(dateOfBirth)}
+                        mode="date"
+                        maximumDate={new Date()}
+                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                        themeVariant="dark"
+                        onChange={handleDobChange}
+                      />
+                      {Platform.OS === 'ios' ? (
+                        <Button
+                          title="Done"
+                          size="sm"
+                          variant="secondary"
+                          onPress={() => setShowDobPicker(false)}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
+                </>
+              )}
+
+              {errors.dateOfBirth ? (
+                <Text style={styles.errorText}>{errors.dateOfBirth}</Text>
+              ) : null}
+            </View>
 
             <Input
               label="Address (Optional)"
@@ -513,19 +638,36 @@ export default function MemberFormScreen() {
                   />
                 </View>
 
-                <Button
-                  title="Update Member"
-                  onPress={handleSaveEdit}
-                  loading={saving}
-                  fullWidth
-                />
+                <View style={styles.bottomActions}>
+                  <Button
+                    title="← Back"
+                    variant="secondary"
+                    disabled={saving}
+                    onPress={handleGoBack}
+                    style={styles.backActionBtn}
+                  />
+                  <Button
+                    title="Update Member"
+                    onPress={handleSaveEdit}
+                    loading={saving}
+                    style={styles.nextActionBtn}
+                  />
+                </View>
               </>
             ) : (
-              <Button
-                title="Save Details & Next →"
-                onPress={handleNextToSubscription}
-                fullWidth
-              />
+              <View style={styles.bottomActions}>
+                <Button
+                  title="← Back"
+                  variant="secondary"
+                  onPress={handleGoBack}
+                  style={styles.backActionBtn}
+                />
+                <Button
+                  title="Save Details & Next →"
+                  onPress={handleNextToSubscription}
+                  style={styles.nextActionBtn}
+                />
+              </View>
             )}
           </Card>
         </ScrollView>
@@ -692,5 +834,70 @@ const styles = StyleSheet.create({
   },
   feeInput: {
     flex: 1,
+  },
+  dobLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs + 2,
+  },
+  ageBadge: {
+    paddingVertical: 2,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.accentMuted,
+    borderWidth: 1,
+    borderColor: 'rgba(198, 244, 50, 0.35)',
+  },
+  ageBadgeText: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  webDateInputWrap: {
+    width: '100%',
+  },
+  dateButtonError: {
+    borderColor: colors.danger,
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: spacing.xs,
+  },
+  topRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  backBtnText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  bottomActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  backActionBtn: {
+    flex: 0.85,
+  },
+  nextActionBtn: {
+    flex: 1.65,
   },
 });

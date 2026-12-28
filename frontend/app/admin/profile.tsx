@@ -33,18 +33,18 @@ export default function AdminProfileScreen() {
 
   const handleResetDemo = () => {
     Alert.alert(
-      'Reset Demo Data',
-      'Restore the 8 default demo members and payment records? Any custom changes will be overwritten.',
+      'Clear Local Data',
+      'Reset all locally saved members and payments back to 0?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Reset',
+          text: 'Clear',
           style: 'destructive',
           onPress: async () => {
             setResetting(true);
             try {
               await resetMockData();
-              Alert.alert('Done', 'Demo members and payments restored.');
+              Alert.alert('Done', 'Local records cleared (0 members).');
             } finally {
               setResetting(false);
             }
@@ -70,9 +70,7 @@ export default function AdminProfileScreen() {
                 resizeMode="cover"
               />
               <View style={styles.info}>
-                <Text style={typography.heading}>
-                  {user?.name ?? 'Gym Admin'}
-                </Text>
+                <Text style={typography.heading}>Gym Owner</Text>
                 <Text style={styles.meta}>{user?.email}</Text>
               </View>
               <Badge label="Admin" variant="accent" showDot />

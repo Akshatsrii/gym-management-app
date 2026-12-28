@@ -66,14 +66,26 @@ function RootNavigator() {
   );
 }
 
+function MemberGate({ children }: { children: React.ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
+  return (
+    <MemberProvider
+      isAuthenticated={Boolean(user)}
+      isAuthLoading={authLoading}
+    >
+      {children}
+    </MemberProvider>
+  );
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <MemberProvider>
+        <MemberGate>
           <StatusBar style="light" />
           <RootNavigator />
-        </MemberProvider>
+        </MemberGate>
       </AuthProvider>
     </SafeAreaProvider>
   );

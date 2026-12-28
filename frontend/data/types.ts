@@ -60,7 +60,9 @@ export type PaymentMode = 'Cash' | 'UPI';
 export interface PaymentRecord {
   id: string;
   memberId: string;
+  planId?: string;
   amount: number;
+  remainingAmount?: number;
   date: string; // YYYY-MM-DD
   mode: PaymentMode;
   note?: string;
@@ -72,6 +74,12 @@ export interface PaymentRecord {
 // ============================================================================
 
 export interface LoginRequestDTO {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequestDTO {
+  name: string;
   email: string;
   password: string;
 }

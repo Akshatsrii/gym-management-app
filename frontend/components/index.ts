@@ -21,3 +21,9 @@ export type { BrandIconProps, BrandType } from './BrandIcon';
 
 export { PaymentModeSelector } from './PaymentModeSelector';
 export type { PaymentModeSelectorProps } from './PaymentModeSelector';
+
+export { DashboardSidebar } from './DashboardSidebar';
+export type { DashboardSidebarProps, SidebarKey } from './DashboardSidebar';
+
+export { PaymentDonutChart, SparklineGraphic } from './DashboardCharts';
+export type { PaymentDonutProps, SparklineProps } from './DashboardCharts';

@@ -166,7 +166,7 @@ export default function MemberSubscriptionScreen() {
 
     setSaving(true);
     try {
-      const created = await addMember(
+      await addMember(
         {
           name: memberName,
           phone: memberPhone,
@@ -186,10 +186,7 @@ export default function MemberSubscriptionScreen() {
       if (router.canDismiss()) {
         router.dismissAll();
       }
-      router.push({
-        pathname: '/admin/member/[id]',
-        params: { id: created.id, newlyAdded: '1' },
-      });
+      router.replace('/admin');
     } catch (error) {
       Alert.alert(
         'Could Not Add Member',
@@ -213,23 +210,39 @@ export default function MemberSubscriptionScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Step Progress Bar */}
-          <View style={styles.stepBar}>
-            <View style={[styles.stepPill, styles.stepDone]}>
+          {/* Back & Step Progress Bar */}
+          <View style={styles.topRow}>
+            <Pressable
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else router.replace('/admin');
+              }}
+              style={({ pressed }) => [
+                styles.backBtn,
+                pressed && { opacity: 0.78 },
+              ]}
+            >
+              <Ionicons name="arrow-back" size={16} color={colors.text} />
+              <Text style={styles.backBtnText}>Back</Text>
+            </Pressable>
+
+            <View style={styles.stepBar}>
+              <View style={[styles.stepPill, styles.stepDone]}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={14}
+                  color={colors.accent}
+                />
+                <Text style={styles.stepDoneText}>1. Details</Text>
+              </View>
               <Ionicons
-                name="checkmark-circle"
+                name="chevron-forward"
                 size={14}
-                color={colors.accent}
+                color={colors.muted}
               />
-              <Text style={styles.stepDoneText}>1. Details Saved</Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={14}
-              color={colors.muted}
-            />
-            <View style={[styles.stepPill, styles.stepActive]}>
-              <Text style={styles.stepActiveText}>2. Plan & Payment</Text>
+              <View style={[styles.stepPill, styles.stepActive]}>
+                <Text style={styles.stepActiveText}>2. Plan &amp; Pay</Text>
+              </View>
             </View>
           </View>
 
@@ -502,12 +515,24 @@ export default function MemberSubscriptionScreen() {
               </View>
             </View>
 
-            <Button
-              title="Confirm & Add Member"
-              onPress={handleConfirmAddMember}
-              loading={saving}
-              fullWidth
-            />
+            <View style={styles.bottomActions}>
+              <Button
+                title="← Back"
+                variant="secondary"
+                disabled={saving}
+                onPress={() => {
+                  if (router.canGoBack()) router.back();
+                  else router.replace('/admin');
+                }}
+                style={styles.backActionBtn}
+              />
+              <Button
+                title="Confirm & Add Member"
+                onPress={handleConfirmAddMember}
+                loading={saving}
+                style={styles.confirmActionBtn}
+              />
+            </View>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -753,5 +778,39 @@ const styles = StyleSheet.create({
   summaryValStrong: {
     fontSize: 16,
     fontWeight: '800',
+  },
+  topRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  backBtnText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  bottomActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  backActionBtn: {
+    flex: 0.85,
+  },
+  confirmActionBtn: {
+    flex: 1.65,
   },
 });
