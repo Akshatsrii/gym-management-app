@@ -31,31 +31,44 @@ The frontend supports both:
 
 ---
 
-## 2. Architecture & Data Flow
+## 2. Architecture & System Design (HLD & LLD)
+
+### High-Level Design (HLD) — Decoupled Ports & Adapters
 
 ```text
-Expo Router Screens (app/*)
-        │
-        ▼
-React Contexts (context/AuthContext.tsx, context/MemberContext.tsx)
-        │
-        ▼
-Service Interfaces (services/authService.ts, services/memberService.ts)
-        │
-        ├── ENV.USE_MOCK_API === true  ──▶ MockAuthService / MockMemberService (AsyncStorage)
-        │
-        └── ENV.USE_MOCK_API === false ──▶ HttpAuthService / HttpMemberService (services/apiClient.ts → REST API)
+┌───────────────────────────────────────────────────────────────────────────┐
+│ FRONTEND (Expo React Native + TypeScript)                                 │
+│  Screens (app/*) ──▶ Independent Contexts (AuthContext, MemberContext)    │
+│                             │                                             │
+│                             ▼                                             │
+│  Ports (IAuthService, IMemberService) + Route Registry (endpoints.ts)     │
+│     ├── Mock Adapters  (services/auth/mockAuthAdapter.ts, members/mock*)  │
+│     └── HTTP Adapters  (services/auth/httpAuthAdapter.ts, members/http*)  │
+└─────────────────────────────┬─────────────────────────────────────────────┘
+                              │ HTTPS JSON + Bearer JWT
+                              ▼
+┌───────────────────────────────────────────────────────────────────────────┐
+│ BACKEND (Gym_backend — Express + PostgreSQL)                              │
+│  Routes (/api/*) ─▶ Auth Middleware (isAdmin) ─▶ Thin Controllers         │
+│                                                       │                   │
+│                                                       ▼                   │
+│  Domain Services (AdminService, PaymentService, PlanService, UserService) │
+│     ├── Throws domain AppError (statusCode, field)                        │
+│     └── Constructor-injected Repositories (Models) ─▶ DTOs ─▶ PostgreSQL  │
+└───────────────────────────────────────────────────────────────────────────┘
 ```
 
+### Low-Level Design (LLD) — Zero Cross-Module Coupling Rules
+1. **Auth & Members Contexts are decoupled:** `MemberProvider` receives `isAuthenticated` and `isAuthLoading` props from `RootLayout` (`frontend/app/_layout.tsx`) instead of importing `AuthContext`.
+2. **Backend Routes centralized in `frontend/services/endpoints.ts`:** Updating any REST endpoint path only edits `endpoints.ts`.
+3. **Login & Signup are independent service methods:** `AdminService.signupAdmin()` and `AdminService.loginAdmin()` validate input, throw `AppError`, and issue JWTs independently from Express `req`/`res` (`Controllers/adminController.js`).
+4. **Payments domain logic lives in `PaymentService`:** `PaymentController` has no dependency on `UserServices` or `PlansServices`; `PaymentService.recordMemberPayment()` handles plan/due/cycle math (`calculateCyclePaid`), mode normalization (`UPI` | `CASH`), and completed/pending status transitions via injected repositories.
+
 ### Startup & Auth Sequence
-1. [`frontend/app/_layout.tsx`](frontend/app/_layout.tsx) wraps the app in `SafeAreaProvider` → `AuthProvider` → `MemberProvider`.
-2. `AuthProvider` calls `authService.restoreSession()` on mount:
-   - In HTTP mode, it checks `@gym_auth_token_v1` in `AsyncStorage` and calls `GET /auth/me`.
-   - If `401 Unauthorized`, the token and cached session are cleared and the user is routed to `/auth`.
-3. `MemberProvider` watches `AuthProvider`'s `user` and `isLoading`:
-   - When `user` is `null` (logged out), it clears local state and does **not** make API requests.
-   - As soon as `user` is authenticated, `MemberProvider` calls `memberService.fetchAll()` (`GET /members` + `GET /payments`).
-4. `RootNavigator` keeps a loading spinner visible until both `authLoading` and `membersLoading` (when logged in) finish, preventing empty dashboard flashes.
+1. [`frontend/app/_layout.tsx`](frontend/app/_layout.tsx) wraps the app in `SafeAreaProvider` → `AuthProvider` → `MemberGate` (`MemberProvider`).
+2. `AuthProvider` calls `authService.restoreSession()` on mount (verifies stored JWT via `GET /api/plans`). If `401`/`403`, clears token and routes to `/auth`.
+3. When `isAuthenticated` becomes `true`, `MemberProvider` calls `memberService.fetchAll()` (`GET /api/plans`, `/api/users`, `/api/payments`).
+4. `RootNavigator` keeps a loading spinner visible until both `authLoading` and `membersLoading` finish.
 
 ---
 
@@ -79,29 +92,33 @@ All frontend application files live inside `frontend/`.
 | --- | --- | --- |
 | `app/_layout.tsx` | Root | Mounts `AuthProvider`, `MemberProvider`, `StatusBar`, and `RootNavigator` (redirects unauthenticated users to `/auth`, authenticated admins to `/admin`). Registers all stack routes. |
 | `app/index.tsx` | `/` | Initial loading spinner while `RootNavigator` resolves session and redirects. |
-| `app/auth.tsx` | `/auth` | Admin-only sign-in screen with gym logo (`assets/gym-logo.jpg`), email & password inputs (show/hide toggle), inline validation errors, and demo credentials pill (`admin@gym.com / admin123`). Calls `useAuth().login()`. |
-| `app/admin/index.tsx` | `/admin` | Admin Dashboard: pinned header (`gym-logo.jpg` + Profile button), hero revenue banner (`gym-hero.jpg` showing Collected Fees & Pending Dues), 2×2 Quick Actions (**Add Member**, **Collect Fees**, **Diet Plans**, **Reminders**), status filter cards (**Total**, **Active**, **Expiring**, **Expired**), search by name or 10-digit phone, filter chips (**All / Pending Fee / Paid / Active / Expiring / Expired**), `MemberCard` list with outside **Pending/Paid** & **UPI/Cash** marks + inline **Collect Payment** modal, and floating `+` FAB. |
-| `app/admin/profile.tsx` | `/admin/profile` | Admin Profile: shows admin name, email, phone, **Lean & Fit Gym** summary metrics, **Reset Demo Data** button (`resetMockData()` — mock mode only), and **Logout** (`logout()`). |
-| `app/admin/member-form.tsx` | `/admin/member-form` (`?id=...`) | 2-Step Add Member (Step 1: Details + 2-column grid of 6 Lean & Fit plans + Date of Birth + Start Date + live read-only **Expiry Date**; Step 2 modal: **Pay Full**, **Pay Later (₹0)**, or **Manual** partial amount + `UPI (Online)` / `Cash` `PaymentModeSelector`) and Edit Member form. |
+| `app/auth.tsx` | `/auth` | Owner Login & Sign Up tabbed screen (`Sign In` / `Sign Up`) with Lean & Fit logo (`assets/gym-logo.jpg`), show/hide password, inline validation, and `useAuth().login()` / `useAuth().register()`. |
+| `app/admin/index.tsx` | `/admin` | Responsive Dashboard (Desktop `DashboardSidebar` + Mobile pill nav): search bar, Welcome banner (`banner-dumbbell.jpg`), 4 KPI cards (`Total Customers`, `Paid Members`, `Unpaid Members`, `Total Revenue`), paginated `Customers` table (`All/Paid/Unpaid/UPI/Cash` filters + real WhatsApp/Gmail `BrandIcon` + `⋮` actions), `PaymentDonutChart`, `Quick Stats`, `Recent Activity`, `Upcoming Reminders`, and inline Collect Payment modal. Starts cleanly with `0` initial data. |
+| `app/admin/profile.tsx` | `/admin/profile` | Admin Profile: shows **Gym Owner**, email, phone, **Lean & Fit Gym** summary metrics, **Clear Local Data** (`resetMockData()` — mock mode only), and **Logout** (`logout()`). |
+| `app/admin/member-form.tsx` | `/admin/member-form` (`?id=...`) | Step 1 of 2 (Member Details with `← Back` + Date of Birth Calendar picker & live Age badge) → navigates to Step 2 `/admin/member-subscription`; also handles Edit Member when `?id=` is provided. |
+| `app/admin/member-subscription.tsx` | `/admin/member-subscription` | Step 2 of 2 (Subscription & Payment): `← Back`, saved member summary, 6-plan 2-column grid + Start/Expiry dates, `Pay Full` / `Pay Later (₹0)` / `Manual` amount, `UPI (Online)` / `Cash` `PaymentModeSelector`, saves member + initial payment and redirects cleanly to `/admin` Dashboard. |
 | `app/admin/member/[id].tsx` | `/admin/member/:id` | Member Detail hub: contact info, **Subscription Details** + **Days Remaining** + **Paid via UPI (Online)** & **Paid via Cash** breakdown + WhatsApp/Email share, **Diet Plan** preview + Assign/Edit + WhatsApp/Email share, **Send Complete Plan & Diet**, **Payment History**, **Edit Member**, **Renew Membership** modal (6 plans + Full/Pay Later/Manual + `UPI`/`Cash`), and **Delete Member**. |
 | `app/admin/payments.tsx` | `/admin/payments` | Payments screen: **Total Collected** (with overall `UPI` / `Cash` split) & **Total Pending** summary cards, **All / Paid / Due** filter chips, member rows with Total/Paid/Due + per-customer `UPI` / `Cash` pills, **Record Payment** modal (**Pay Full Due** / **Manual Amount**, `UPI (Online)` / `Cash` `PaymentModeSelector`, live remaining preview, date picker), and WhatsApp/Email fee reminder buttons. |
 | `app/admin/diet-plans.tsx` | `/admin/diet-plans` (`?memberId=...`) | Diet Plan editor: searchable member picker modal, 1-tap **Quick Templates** (`Weight Loss`, `Muscle Gain`, `Balanced Veg`), inputs for `breakfast`, `lunch`, `snack`, `dinner`, `notes`, **Save Diet Plan** (`updateDietPlan()`), and **Send Diet Plan to Member** (WhatsApp / Email). |
 | `app/admin/reminders.tsx` | `/admin/reminders` | Follow-up list of members who are **Expiring** (`<= 7` days), **Expired** (`< 0` days), or have `due > 0`. Includes **All / Expiring / Expired / Fee Due** filter chips and manual **WhatsApp** & **Email** buttons. |
 
-### `services/` — Backend & Storage Adapter Layer
+### `services/` — Decoupled Backend & Storage Adapter Layer
 | File | Purpose |
 | --- | --- |
-| `services/config.ts` | Holds `ENV.USE_MOCK_API` (currently `false`, connected to `Gym_backend`), `ENV.API_BASE_URL` (reads `EXPO_PUBLIC_API_URL` or defaults to `http://localhost:3000/api`), `ENV.REQUEST_TIMEOUT_MS` (`15000`), and `STORAGE_KEYS`. |
-| `services/apiClient.ts` | Generic `apiRequest<T>()` wrapper around `fetch` with automatic `Authorization: Bearer <token>` injection, `AbortController` timeout, JSON parsing, and standardized `ApiError` (`status`, `message`, `field`, `code`). |
-| `services/authService.ts` | Defines `IAuthService`, `MockAuthService` (`AsyncStorage`), and `HttpAuthService` (`POST /api/admin/login`, `GET /api/plans` session verification). Exports `authService` based on `ENV.USE_MOCK_API`. |
-| `services/memberService.ts` | Defines `IMemberService`, `MockMemberService` (`AsyncStorage`), and `HttpMemberService` (`/plans`, `/addPlan`, `/users`, `/user/create`, `/users/:id`, `/payments`, `/payments/create/:id`, plus local overlays for `dietPlan`/`address`). Exports `memberService` based on `ENV.USE_MOCK_API`. |
+| `services/config.ts` | Holds `ENV.USE_MOCK_API` (`false`), `ENV.API_BASE_URL` (`http://localhost:3000/api`), `ENV.REQUEST_TIMEOUT_MS` (`15000`), and `STORAGE_KEYS`. |
+| `services/endpoints.ts` | Centralized REST path registry (`ENDPOINTS.AUTH`, `ENDPOINTS.PLANS`, `ENDPOINTS.USERS`, `ENDPOINTS.PAYMENTS`). |
+| `services/apiClient.ts` | Generic `apiRequest<T>()` wrapper around `fetch` with automatic `Authorization: Bearer <token>` injection, timeout, JSON parsing, and `ApiError`. |
+| `services/auth/` | Isolated auth adapters: `types.ts` (`IAuthService`), `mockAuthAdapter.ts`, `httpAuthAdapter.ts` (`POST /admin/login`, `POST /admin/signup`, `GET /plans`). |
+| `services/authService.ts` | Clean facade selecting `MockAuthService` or `HttpAuthService` via `ENV.USE_MOCK_API`. |
+| `services/members/` | Isolated member & payment adapters: `types.ts` (`IMemberService`), `mappers.ts` (DTO conversion & `computeCurrentCyclePaid`), `mockMemberAdapter.ts`, `httpMemberAdapter.ts`. |
+| `services/memberService.ts` | Clean facade selecting `MockMemberService` or `HttpMemberService` via `ENV.USE_MOCK_API`. |
 | `services/index.ts` | Barrel export for `ENV`, `STORAGE_KEYS`, `ApiError`, `apiRequest`, `authService`, `memberService`, and interfaces. |
 
 ### `context/` — React State Providers
 | File | Purpose |
 | --- | --- |
-| `context/AuthContext.tsx` | Manages `user` (`AuthSession \| null`) and `isLoading`. Exposes `login(email, password)` and `logout()`, mapping `ApiError` fields (`email`, `password`, `general`) to form errors. |
-| `context/MemberContext.tsx` | Manages `members` (`Member[]`), `payments` (`PaymentRecord[]`), and `isLoading`. Exposes `refreshData`, `addMember`, `updateMember`, `deleteMember`, `renewMember`, `updateDietPlan`, `getMemberById`, `recordPayment`, `getPaymentsForMember`, and `resetMockData`. Uses functional state updates to avoid stale-closure bugs. |
+| `context/AuthContext.tsx` | Independent auth provider managing `user` (`AuthSession \| null`) and `isLoading`. Exposes `login`, `register`, and `logout`. |
+| `context/MemberContext.tsx` | Decoupled from `AuthContext` (receives `isAuthenticated` / `isAuthLoading` props from `_layout.tsx`). Exposes `members`, `payments`, `plans`, and CRUD/payment actions. |
 
 ### `data/` — Types, Seed Data & Templates
 | File | Purpose |

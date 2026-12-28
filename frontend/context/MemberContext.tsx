@@ -17,7 +17,6 @@ import {
   UpdateMemberDTO,
 } from '../data/types';
 import { memberService } from '../services';
-import { useAuth } from './AuthContext';
 
 export type RecordPaymentInput = RecordPaymentDTO;
 
@@ -43,8 +42,17 @@ interface MemberContextValue {
 
 const MemberContext = createContext<MemberContextValue | undefined>(undefined);
 
-export function MemberProvider({ children }: { children: React.ReactNode }) {
-  const { user, isLoading: authLoading } = useAuth();
+export interface MemberProviderProps {
+  children: React.ReactNode;
+  isAuthenticated?: boolean;
+  isAuthLoading?: boolean;
+}
+
+export function MemberProvider({
+  children,
+  isAuthenticated = false,
+  isAuthLoading = false,
+}: MemberProviderProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [plans, setPlans] = useState<PlanOption[]>([]);
@@ -65,9 +73,9 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (isAuthLoading) return;
 
-    if (!user) {
+    if (!isAuthenticated) {
       setMembers([]);
       setPayments([]);
       setPlans([]);
@@ -76,7 +84,7 @@ export function MemberProvider({ children }: { children: React.ReactNode }) {
     }
 
     refreshData();
-  }, [user?.id, authLoading, refreshData]);
+  }, [isAuthenticated, isAuthLoading, refreshData]);
 
   const addMember = useCallback(
     async (

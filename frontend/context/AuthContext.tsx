@@ -10,12 +10,21 @@ import { ApiError, authService } from '../services';
 
 export type LoginResult =
   | { ok: true; user: AuthSession }
-  | { ok: false; field: 'email' | 'password' | 'general'; message: string };
+  | {
+      ok: false;
+      field: 'name' | 'email' | 'password' | 'general';
+      message: string;
+    };
 
 interface AuthContextValue {
   user: AuthSession | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
+  register: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<LoginResult>;
   logout: () => Promise<void>;
 }
 
@@ -69,6 +78,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const register = useCallback(
+    async (
+      name: string,
+      email: string,
+      password: string
+    ): Promise<LoginResult> => {
+      try {
+        const response = await authService.register({ name, email, password });
+        setUser(response.user);
+        return { ok: true, user: response.user };
+      } catch (error) {
+        if (error instanceof ApiError) {
+          const field =
+            error.field === 'name' ||
+            error.field === 'email' ||
+            error.field === 'password'
+              ? error.field
+              : 'general';
+          return { ok: false, field, message: error.message };
+        }
+        return {
+          ok: false,
+          field: 'general',
+          message: 'Unable to create account right now. Please try again.',
+        };
+      }
+    },
+    []
+  );
+
   const logout = useCallback(async () => {
     setUser(null);
     try {
@@ -84,6 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoading,
         login,
+        register,
         logout,
       }}
     >
@@ -92,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useAuth(): AuthContextValue {
+export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {
     throw new Error('useAuth must be used within an AuthProvider');
