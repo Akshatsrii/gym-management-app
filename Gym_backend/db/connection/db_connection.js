@@ -41,10 +41,14 @@ const initializeSchema = async () => {
             date_of_birth DATE NOT NULL,
             date_of_joining DATE NOT NULL DEFAULT CURRENT_DATE,
             plan_id TEXT,
+            diet_plan JSONB NOT NULL DEFAULT '{"breakfast":"","lunch":"","snack":"","dinner":"","notes":""}'::jsonb,
             created_by TEXT,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+
+        ALTER TABLE users
+            ADD COLUMN IF NOT EXISTS diet_plan JSONB NOT NULL DEFAULT '{"breakfast":"","lunch":"","snack":"","dinner":"","notes":""}'::jsonb;
 
         CREATE TABLE IF NOT EXISTS payments (
             id TEXT PRIMARY KEY,
@@ -61,8 +65,23 @@ const initializeSchema = async () => {
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
 
+        CREATE TABLE IF NOT EXISTS notification_logs (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            channel TEXT NOT NULL CHECK (channel IN ('whatsapp', 'gmail')),
+            type TEXT NOT NULL CHECK (type IN ('payment_reminder', 'diet_plan', 'plan_summary', 'complete_summary')),
+            status TEXT NOT NULL CHECK (status IN ('sent', 'deeplink', 'failed')),
+            delivery_mode TEXT NOT NULL CHECK (delivery_mode IN ('smtp', 'whatsapp_cloud_api', 'deeplink', 'skipped')),
+            recipient TEXT NOT NULL,
+            subject TEXT NOT NULL DEFAULT '',
+            message TEXT NOT NULL,
+            error_message TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
         CREATE INDEX IF NOT EXISTS users_plan_id_idx ON users(plan_id);
         CREATE INDEX IF NOT EXISTS payments_user_id_idx ON payments(user_id);
+        CREATE INDEX IF NOT EXISTS notification_logs_user_id_idx ON notification_logs(user_id);
     `);
 };
 

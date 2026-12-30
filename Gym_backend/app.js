@@ -4,6 +4,7 @@ import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import planRoutes from "./routes/PlansRoutes.js";
 import paymentRoutes from"./routes/PaymentRoutes.js";
+import notificationRoutes from "./routes/NotificationRoutes.js";
 import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 dotenv.config();
@@ -28,6 +29,7 @@ app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api",planRoutes);
 app.use("/api",paymentRoutes);
+app.use("/api", notificationRoutes);
 
 const startServer = async () => {
     await connectDB();
