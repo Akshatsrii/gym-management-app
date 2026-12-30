@@ -40,11 +40,7 @@ import {
   getMemberPaymentBreakdown,
   getPendingAmount,
 } from '../../utils/member';
-import {
-  buildCompleteSummaryMessage,
-  sendEmailMessage,
-  sendWhatsAppMessage,
-} from '../../utils/messaging';
+import { sendAutomatedNotification } from '../../services';
 import { sanitizeNumericInput } from '../../utils/validation';
 
 type TableFilter = 'all' | 'paid' | 'unpaid' | 'upi' | 'cash';
@@ -279,19 +275,18 @@ export default function AdminDashboardScreen() {
   }, [enrichedMembers]);
 
   const handleQuickWhatsApp = (member: Member) =>
-    sendWhatsAppMessage(
-      member.phone,
-      member.name,
-      buildCompleteSummaryMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: getPendingAmount(member) > 0 ? 'payment_reminder' : 'complete_summary',
+      channel: 'whatsapp',
+    });
 
   const handleQuickEmail = (member: Member) =>
-    sendEmailMessage(
-      member.email,
-      member.name,
-      `Gym Plan & Diet Summary - Lean & Fit Gym (${member.name})`,
-      buildCompleteSummaryMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: getPendingAmount(member) > 0 ? 'payment_reminder' : 'complete_summary',
+      channel: 'gmail',
+    });
 
   const openQuickPayModal = (member: Member) => {
     const due = getPendingAmount(member);

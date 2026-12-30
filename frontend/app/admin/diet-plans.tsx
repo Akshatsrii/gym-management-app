@@ -25,13 +25,9 @@ import {
 import { useMembers } from '../../context/MemberContext';
 import { DIET_TEMPLATES, DietTemplate } from '../../data/dietTemplates';
 import { DietPlan, Member } from '../../data/types';
+import { sendAutomatedNotification } from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
-import {
-  buildDietPlanMessage,
-  hasDietContent as hasDietPlanContent,
-  sendEmailMessage,
-  sendWhatsAppMessage,
-} from '../../utils/messaging';
+import { hasDietContent as hasDietPlanContent } from '../../utils/messaging';
 
 function hasDietContent(member: Member): boolean {
   return hasDietPlanContent(member.dietPlan);
@@ -117,40 +113,40 @@ export default function AdminDietPlansScreen() {
     }
   };
 
-  const handleShareDietWhatsApp = () => {
+  const handleShareDietWhatsApp = async () => {
     if (!selectedMember) return;
     const draft = currentDraftDiet();
     if (!hasDietPlanContent(draft)) {
       Alert.alert('Empty Diet Plan', 'Add at least one meal or note first.');
       return;
     }
-    const msg = buildDietPlanMessage(
-      selectedMember.name,
-      selectedMember.plan,
-      draft
+    const savedMember = await updateDietPlan(selectedMember.id, draft).catch(
+      () => selectedMember
     );
-    return sendWhatsAppMessage(selectedMember.phone, selectedMember.name, msg);
+    return sendAutomatedNotification({
+      member: savedMember,
+      type: 'diet_plan',
+      channel: 'whatsapp',
+      dietOverride: draft,
+    });
   };
 
-  const handleShareDietEmail = () => {
+  const handleShareDietEmail = async () => {
     if (!selectedMember) return;
     const draft = currentDraftDiet();
     if (!hasDietPlanContent(draft)) {
       Alert.alert('Empty Diet Plan', 'Add at least one meal or note first.');
       return;
     }
-    const subject = `Your Gym Diet Plan - Lean & Fit Gym (${selectedMember.name})`;
-    const body = buildDietPlanMessage(
-      selectedMember.name,
-      selectedMember.plan,
-      draft
+    const savedMember = await updateDietPlan(selectedMember.id, draft).catch(
+      () => selectedMember
     );
-    return sendEmailMessage(
-      selectedMember.email,
-      selectedMember.name,
-      subject,
-      body
-    );
+    return sendAutomatedNotification({
+      member: savedMember,
+      type: 'diet_plan',
+      channel: 'gmail',
+      dietOverride: draft,
+    });
   };
 
   if (!selectedMember) {

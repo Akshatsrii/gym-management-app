@@ -26,7 +26,7 @@ import {
 import { useMembers } from '../../context/MemberContext';
 import { getDefaultPlanFee, PLAN_CATALOG } from '../../data/plans';
 import { MembershipPlan, PaymentMode } from '../../data/types';
-import { ENV } from '../../services';
+import { autoNotifyIfConfigured, ENV } from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
 import {
   computeExpiryDate,
@@ -166,7 +166,7 @@ export default function MemberSubscriptionScreen() {
 
     setSaving(true);
     try {
-      await addMember(
+      const createdMember = await addMember(
         {
           name: memberName,
           phone: memberPhone,
@@ -182,6 +182,8 @@ export default function MemberSubscriptionScreen() {
         },
         paymentMode
       );
+
+      void autoNotifyIfConfigured(createdMember.id, 'plan_summary');
 
       if (router.canDismiss()) {
         router.dismissAll();

@@ -52,6 +52,7 @@ export interface BackendUserDTO {
   DateOfBirth: string;
   DateOfJoining: string;
   plan: string | null;
+  dietPlan?: DietPlan;
   payments: string[];
   createdAt?: string;
   updatedAt?: string;

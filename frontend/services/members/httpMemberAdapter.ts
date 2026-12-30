@@ -281,9 +281,15 @@ export class HttpMemberService implements IMemberService {
   async updateDietPlan(id: string, dietPlan: DietPlan): Promise<Member> {
     await writeOverlayEntry(STORAGE_KEYS.DIET_OVERLAYS, id, dietPlan);
 
-    const [plans, user, paymentsRes, dietMap, addressMap] = await Promise.all([
+    const [plans, dietRes, paymentsRes, dietMap, addressMap] = await Promise.all([
       this.ensurePlans(),
-      apiRequest<BackendUserDTO>(ENDPOINTS.USERS.BY_ID(id)),
+      apiRequest<{ success?: boolean; data?: BackendUserDTO } | BackendUserDTO>(
+        ENDPOINTS.USERS.DIET_PLAN(id),
+        {
+          method: 'PUT',
+          body: { dietPlan },
+        }
+      ),
       apiRequest<{ success: boolean; data: BackendPaymentDTO[] }>(
         ENDPOINTS.PAYMENTS.LIST
       ),
@@ -291,6 +297,10 @@ export class HttpMemberService implements IMemberService {
       readOverlayMap<string>(STORAGE_KEYS.ADDRESS_OVERLAYS),
     ]);
 
+    const user =
+      'data' in dietRes && dietRes.data
+        ? dietRes.data
+        : (dietRes as BackendUserDTO);
     const payments = (paymentsRes.data ?? []).map(toPaymentRecord);
     return mapUserToMember(user, plans, payments, dietMap, addressMap);
   }

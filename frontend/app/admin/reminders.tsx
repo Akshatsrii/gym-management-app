@@ -1,11 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, BrandIcon, Button, Card, EmptyState } from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member } from '../../data/types';
+import {
+  getNotificationStatus,
+  sendAutomatedNotification,
+  sendBulkAutomatedReminders,
+} from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
 import {
   formatDisplayDate,
@@ -13,11 +18,6 @@ import {
   getMembershipStatus,
 } from '../../utils/date';
 import { getPendingAmount } from '../../utils/member';
-import {
-  buildReminderMessage,
-  sendEmailMessage,
-  sendWhatsAppMessage,
-} from '../../utils/messaging';
 
 type ReminderFilter = 'all' | 'expired' | 'expiring' | 'due';
 
@@ -31,6 +31,26 @@ const FILTERS: { key: ReminderFilter; label: string }[] = [
 export default function RemindersScreen() {
   const { members } = useMembers();
   const [filter, setFilter] = useState<ReminderFilter>('all');
+  const [autoStatus, setAutoStatus] = useState<{
+    gmailConfigured: boolean;
+    whatsappApiConfigured: boolean;
+  } | null>(null);
+  const [sendingBulk, setSendingBulk] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getNotificationStatus().then((status) => {
+      if (active && status) {
+        setAutoStatus({
+          gmailConfigured: status.gmailConfigured,
+          whatsappApiConfigured: status.whatsappApiConfigured,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const reminderMembers = useMemo(() => {
     return members
@@ -47,19 +67,56 @@ export default function RemindersScreen() {
   }, [members, filter]);
 
   const handleWhatsApp = (member: Member) =>
-    sendWhatsAppMessage(
-      member.phone,
-      member.name,
-      buildReminderMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: 'payment_reminder',
+      channel: 'whatsapp',
+    });
 
   const handleEmail = (member: Member) =>
-    sendEmailMessage(
-      member.email,
-      member.name,
-      `Membership Reminder - Lean & Fit Gym (${member.name})`,
-      buildReminderMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: 'payment_reminder',
+      channel: 'gmail',
+    });
+
+  const handleBulkSend = async (channel: 'gmail' | 'whatsapp') => {
+    if (reminderMembers.length === 0) return;
+    setSendingBulk(true);
+    try {
+      const apiFilter = filter === 'all' ? 'due_or_expiring' : filter;
+      const result = await sendBulkAutomatedReminders({
+        filter: apiFilter,
+        channel,
+      });
+      if (!result) return;
+
+      if (result.sentCount > 0) {
+        Alert.alert(
+          'Bulk Automation Complete',
+          `Sent ${result.sentCount} personalized ${channel === 'gmail' ? 'Gmail' : 'WhatsApp'} reminders automatically.`
+        );
+      } else if (result.deeplinkCount > 0) {
+        Alert.alert(
+          'Configure Keys for Bulk Background Send',
+          `${result.deeplinkCount} messages prepared. Add ${
+            channel === 'gmail'
+              ? 'GMAIL_USER & GMAIL_APP_PASSWORD'
+              : 'WHATSAPP_PHONE_NUMBER_ID & WHATSAPP_ACCESS_TOKEN'
+          } in Gym_backend/.env to send all at once in the background, or tap individual member buttons below.`
+        );
+      } else {
+        Alert.alert('No Messages Sent', 'No matching members had valid contact info.');
+      }
+    } catch (err) {
+      Alert.alert(
+        'Bulk Send Failed',
+        err instanceof Error ? err.message : 'Unable to send bulk reminders.'
+      );
+    } finally {
+      setSendingBulk(false);
+    }
+  };
 
   const renderItem = ({ item }: { item: Member }) => {
     const status = getMembershipStatus(item.expiryDate);
@@ -131,11 +188,50 @@ export default function RemindersScreen() {
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Reminders' }} />
       <View style={styles.container}>
-        <Text style={styles.summaryText}>
-          {reminderMembers.length} member
-          {reminderMembers.length === 1 ? '' : 's'} needing renewal or fee
-          follow-up
-        </Text>
+        <View style={styles.topBannerRow}>
+          <Text style={styles.summaryText}>
+            {reminderMembers.length} member
+            {reminderMembers.length === 1 ? '' : 's'} needing renewal or fee
+            follow-up
+          </Text>
+          {autoStatus ? (
+            <Badge
+              label={
+                autoStatus.gmailConfigured || autoStatus.whatsappApiConfigured
+                  ? 'Live API Auto'
+                  : '1-Click Prefill'
+              }
+              variant={
+                autoStatus.gmailConfigured || autoStatus.whatsappApiConfigured
+                  ? 'accent'
+                  : 'muted'
+              }
+            />
+          ) : null}
+        </View>
+
+        {reminderMembers.length > 0 ? (
+          <View style={styles.bulkBar}>
+            <Button
+              title="Auto-Remind All (Gmail)"
+              size="sm"
+              variant="secondary"
+              loading={sendingBulk}
+              leftIcon={<BrandIcon brand="gmail" size={16} />}
+              onPress={() => handleBulkSend('gmail')}
+              style={styles.bulkBtn}
+            />
+            <Button
+              title="Bulk WhatsApp"
+              size="sm"
+              variant="secondary"
+              loading={sendingBulk}
+              leftIcon={<BrandIcon brand="whatsapp" size={16} />}
+              onPress={() => handleBulkSend('whatsapp')}
+              style={styles.bulkBtn}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.chipsWrap}>
           <ScrollView
@@ -208,7 +304,21 @@ const styles = StyleSheet.create({
   },
   summaryText: {
     ...typography.caption,
+  },
+  topBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
     marginBottom: spacing.sm,
+  },
+  bulkBar: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  bulkBtn: {
+    flex: 1,
   },
   chipsWrap: {
     marginBottom: spacing.md,

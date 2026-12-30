@@ -28,18 +28,13 @@ import {
 } from '../../components';
 import { useMembers } from '../../context/MemberContext';
 import { Member, PaymentMode } from '../../data/types';
-import { ApiError } from '../../services';
+import { ApiError, sendAutomatedNotification } from '../../services';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatDisplayDate, parseISODate, toISODate } from '../../utils/date';
 import {
   getMemberPaymentBreakdown,
   getPendingAmount,
 } from '../../utils/member';
-import {
-  buildReminderMessage,
-  sendEmailMessage,
-  sendWhatsAppMessage,
-} from '../../utils/messaging';
 import { sanitizeNumericInput } from '../../utils/validation';
 
 type PaymentFilter = 'all' | 'paid' | 'due';
@@ -246,11 +241,11 @@ export default function PaymentsScreen() {
             <Pressable
               style={styles.remindIconBtn}
               onPress={() =>
-                sendWhatsAppMessage(
-                  item.phone,
-                  item.name,
-                  buildReminderMessage(item)
-                )
+                sendAutomatedNotification({
+                  member: item,
+                  type: 'payment_reminder',
+                  channel: 'whatsapp',
+                })
               }
               accessibilityLabel="Send WhatsApp Fee Reminder"
             >
@@ -259,12 +254,11 @@ export default function PaymentsScreen() {
             <Pressable
               style={styles.remindIconBtn}
               onPress={() =>
-                sendEmailMessage(
-                  item.email,
-                  item.name,
-                  `Fee Reminder - Lean & Fit Gym (${item.name})`,
-                  buildReminderMessage(item)
-                )
+                sendAutomatedNotification({
+                  member: item,
+                  type: 'payment_reminder',
+                  channel: 'gmail',
+                })
               }
               accessibilityLabel="Send Gmail Fee Reminder"
             >

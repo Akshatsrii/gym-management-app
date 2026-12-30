@@ -25,6 +25,10 @@ import {
 import { useMembers } from '../../../context/MemberContext';
 import { getDefaultPlanFee, PLAN_CATALOG } from '../../../data/plans';
 import { MembershipPlan, PaymentMode } from '../../../data/types';
+import {
+  autoNotifyIfConfigured,
+  sendAutomatedNotification,
+} from '../../../services';
 import { colors, radius, spacing, typography } from '../../../theme';
 import {
   computeExpiryDate,
@@ -37,14 +41,7 @@ import {
   getMemberPaymentBreakdown,
   getPendingAmount,
 } from '../../../utils/member';
-import {
-  buildCompleteSummaryMessage,
-  buildDietPlanMessage,
-  buildSubscriptionDetailsMessage,
-  hasDietContent,
-  sendEmailMessage,
-  sendWhatsAppMessage,
-} from '../../../utils/messaging';
+import { hasDietContent } from '../../../utils/messaging';
 import { sanitizeNumericInput } from '../../../utils/validation';
 
 const PLANS: MembershipPlan[] = PLAN_CATALOG.map((p) => p.name);
@@ -154,6 +151,7 @@ export default function MemberDetailScreen() {
         mode: renewPayMode,
       });
 
+      void autoNotifyIfConfigured(member.id, 'plan_summary');
       setRenewVisible(false);
       const remaining = Math.max(0, nextFee - parsedPaid);
       Alert.alert(
@@ -211,19 +209,18 @@ export default function MemberDetailScreen() {
         : `${daysLeft} days left`;
 
   const handleShareSubscriptionWhatsApp = () =>
-    sendWhatsAppMessage(
-      member.phone,
-      member.name,
-      buildSubscriptionDetailsMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: pending > 0 ? 'payment_reminder' : 'plan_summary',
+      channel: 'whatsapp',
+    });
 
   const handleShareSubscriptionEmail = () =>
-    sendEmailMessage(
-      member.email,
-      member.name,
-      `Subscription Details - Lean & Fit Gym (${member.name})`,
-      buildSubscriptionDetailsMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: pending > 0 ? 'payment_reminder' : 'plan_summary',
+      channel: 'gmail',
+    });
 
   const handleShareDietWhatsApp = () => {
     if (!dietAssigned) {
@@ -244,11 +241,11 @@ export default function MemberDetailScreen() {
       );
       return;
     }
-    return sendWhatsAppMessage(
-      member.phone,
-      member.name,
-      buildDietPlanMessage(member.name, member.plan, member.dietPlan)
-    );
+    return sendAutomatedNotification({
+      member,
+      type: 'diet_plan',
+      channel: 'whatsapp',
+    });
   };
 
   const handleShareDietEmail = () => {
@@ -270,28 +267,26 @@ export default function MemberDetailScreen() {
       );
       return;
     }
-    return sendEmailMessage(
-      member.email,
-      member.name,
-      `Your Diet Plan - Lean & Fit Gym (${member.name})`,
-      buildDietPlanMessage(member.name, member.plan, member.dietPlan)
-    );
+    return sendAutomatedNotification({
+      member,
+      type: 'diet_plan',
+      channel: 'gmail',
+    });
   };
 
   const handleShareCompleteWhatsApp = () =>
-    sendWhatsAppMessage(
-      member.phone,
-      member.name,
-      buildCompleteSummaryMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: 'complete_summary',
+      channel: 'whatsapp',
+    });
 
   const handleShareCompleteEmail = () =>
-    sendEmailMessage(
-      member.email,
-      member.name,
-      `Complete Gym Plan & Diet - Lean & Fit Gym (${member.name})`,
-      buildCompleteSummaryMessage(member)
-    );
+    sendAutomatedNotification({
+      member,
+      type: 'complete_summary',
+      channel: 'gmail',
+    });
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>

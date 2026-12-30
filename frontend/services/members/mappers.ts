@@ -167,6 +167,25 @@ export function mapUserToMember(
     startDate
   );
 
+  const backendDiet = user.dietPlan;
+  const hasBackendDiet = Boolean(
+    backendDiet &&
+      (backendDiet.breakfast?.trim() ||
+        backendDiet.lunch?.trim() ||
+        backendDiet.snack?.trim() ||
+        backendDiet.dinner?.trim() ||
+        backendDiet.notes?.trim())
+  );
+  const resolvedDiet = hasBackendDiet
+    ? {
+        breakfast: backendDiet?.breakfast ?? '',
+        lunch: backendDiet?.lunch ?? '',
+        snack: backendDiet?.snack ?? '',
+        dinner: backendDiet?.dinner ?? '',
+        notes: backendDiet?.notes ?? '',
+      }
+    : (dietMap[String(user._id)] ?? { ...EMPTY_DIET });
+
   return {
     id: String(user._id),
     name: user.name,
@@ -180,7 +199,7 @@ export function mapUserToMember(
     amountPaid: totalFee > 0 ? Math.min(totalFee, userPaid) : userPaid,
     startDate,
     expiryDate: computeBackendExpiry(startDate, matchedPlan),
-    dietPlan: dietMap[String(user._id)] ?? { ...EMPTY_DIET },
+    dietPlan: resolvedDiet,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
